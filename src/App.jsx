@@ -16,8 +16,8 @@ const WIDTHS = {
   home: 'max-w-md',
   'new-plan': 'max-w-md',
   plan: 'max-w-5xl',
-  'find-time': 'max-w-2xl',
-  schedule: 'max-w-2xl',
+  'find-time': 'max-w-5xl',
+  schedule: 'max-w-5xl',
 }
 
 export default function App() {
@@ -102,6 +102,7 @@ export default function App() {
         {screen === 'find-time' && (
           <FindTimeScreen
             plan={plan}
+            classes={schedule.classes}
             onBack={() => go('plan')}
             onChoose={(start) => {
               const eventId = plan.sessions[0].eventId ?? crypto.randomUUID()
