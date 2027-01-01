@@ -1,33 +1,162 @@
-import { useEffect, useRef } from 'react'
-import { formatStart } from '../lib/schedule.js'
+import { useEffect, useRef, useState } from 'react'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import TaskDetails from '../components/TaskDetails.jsx'
+import TaskForm from '../components/TaskForm.jsx'
+import Timeline from '../components/Timeline.jsx'
+import {
+  MAX_TASKS,
+  addTask,
+  canMove,
+  completeTask,
+  deleteTask,
+  doneCount,
+  editTask,
+  isComplete,
+  moveTask,
+  newTaskId,
+  nextTask,
+  tasksOf,
+  uncheckTask,
+  writeSummary,
+} from '../lib/plan.js'
+import { minutesOver, timelineItems } from '../lib/schedule.js'
+import { useIsWide } from '../lib/useIsWide.js'
 
-const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large' }
+const BLANK_TASK = { id: null, title: '', steps: '', doneWhen: '', size: 'medium', minutes: '' }
+const linkButton = 'text-forest rounded-md py-2 font-medium underline underline-offset-4'
 
-function Task({ task }) {
+function TimeNote({ session }) {
+  const over = minutesOver(session)
+  if (over > 0) {
+    return (
+      <p role="status" className="border-alert bg-panel mt-5 rounded-md border px-4 py-3">
+        This plan is {over} {over === 1 ? 'minute' : 'minutes'} over your {session.minutes}-minute
+        session. Shorten or delete a task to make it fit.
+      </p>
+    )
+  }
+  if (over < 0) {
+    return (
+      <p role="status" className="text-muted mt-3">
+        {-over} {over === -1 ? 'minute' : 'minutes'} of your session {over === -1 ? 'is' : 'are'}{' '}
+        unplanned.
+      </p>
+    )
+  }
+  return null
+}
+
+function CompleteMessage({ tasks }) {
+  const heading = useRef(null)
+  useEffect(() => heading.current?.focus(), [])
   return (
-    <div className="bg-panel rounded-md p-5">
-      <h2 className="font-heading text-xl">{task.title}</h2>
-      <p className="text-muted mt-1 text-sm">
-        {SIZE_NAMES[task.size]}, {task.minutes} min
-      </p>
-      <ol className="mt-4 list-decimal space-y-2 pl-5">
-        {task.steps.map((step, i) => (
-          <li key={i}>{step}</li>
+    <section className="bg-sage mt-8 rounded-lg p-5 sm:p-6">
+      <h2 ref={heading} tabIndex={-1} className="font-heading text-2xl outline-none">
+        Plan complete
+      </h2>
+      <p className="mt-1">Here’s what you learned.</p>
+      <dl className="mt-5 space-y-4">
+        {tasks.map((task) => (
+          <div key={task.id}>
+            <dt className="font-medium break-words">{task.title}</dt>
+            <dd className="mt-1 break-words whitespace-pre-wrap">{task.summary}</dd>
+          </div>
         ))}
-      </ol>
-      <p className="mt-4">
-        <strong className="font-medium">Done when:</strong> {task.doneWhen}
-      </p>
-    </div>
+      </dl>
+    </section>
   )
 }
 
-export default function PlanScreen({ plan, onEditDetails, onNewPlan }) {
+export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
+  const [selectedId, setSelectedId] = useState(() => (nextTask(plan) ?? tasksOf(plan)[0]).id)
+  const [draft, setDraft] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  // Focus moves to the details only after the student does something, not on first load.
+  const [moved, setMoved] = useState(false)
   const heading = useRef(null)
-  const [session] = plan.sessions
+  const wide = useIsWide()
 
-  // Move focus to the new screen so screen readers announce it.
-  useEffect(() => heading.current?.focus(), [])
+  const [session] = plan.sessions
+  const tasks = session.tasks
+  const items = timelineItems(session)
+  const current = nextTask(plan)
+  const complete = isComplete(plan)
+  const selected = items.find((item) => item.id === selectedId) ?? items[0]
+
+  useEffect(() => {
+    if (!isComplete(plan)) heading.current?.focus()
+    // Only when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function select(id) {
+    setSelectedId(id)
+    setDraft(null)
+    setMoved(true)
+  }
+
+  function finish(id) {
+    const updated = completeTask(plan, id)
+    onChange(updated)
+    select(nextTask(updated)?.id ?? id)
+  }
+
+  function startEdit(task) {
+    setDraft({
+      id: task.id,
+      title: task.title,
+      steps: task.steps.join('\n'),
+      doneWhen: task.doneWhen,
+      size: task.size,
+      minutes: task.fixedMinutes === null ? '' : String(task.fixedMinutes),
+    })
+  }
+
+  function saveDraft(value) {
+    const id = draft.id ?? newTaskId(plan)
+    onChange(draft.id ? editTask(plan, id, value) : addTask(plan, value))
+    select(id)
+  }
+
+  function confirmDelete() {
+    setDialog(null)
+    const index = tasks.findIndex((task) => task.id === draft.id)
+    onChange(deleteTask(plan, draft.id))
+    select((tasks[index + 1] ?? tasks[index - 1]).id)
+  }
+
+  const form = draft && (
+    <TaskForm
+      key={draft.id ?? 'new'}
+      draft={draft}
+      onDraft={setDraft}
+      onSave={saveDraft}
+      onCancel={() => select(selected.id)}
+      move={{
+        canUp: canMove(plan, draft.id, -1),
+        canDown: canMove(plan, draft.id, 1),
+        go: (direction) => onChange(moveTask(plan, draft.id, direction)),
+      }}
+      onDelete={tasks.length > 1 ? () => setDialog('delete-task') : null}
+    />
+  )
+  const adding = draft?.id === null
+  const details = (draft && !adding && form) || (
+    <TaskDetails
+      key={selected.id}
+      task={selected.task}
+      start={selected.start}
+      current={current}
+      takeFocus={moved && !complete}
+      onSummary={(text) => onChange(writeSummary(plan, selected.id, text))}
+      onComplete={() => finish(selected.id)}
+      onUncheck={() => {
+        onChange(uncheckTask(plan, selected.id))
+        setMoved(true)
+      }}
+      onEdit={() => startEdit(selected.task)}
+    />
+  )
 
   return (
     <>
@@ -38,46 +167,79 @@ export default function PlanScreen({ plan, onEditDetails, onNewPlan }) {
       >
         {plan.subject}
       </h1>
-      <p className="mt-3 text-lg break-words">{plan.goal}</p>
-      <p className="text-muted mt-1">{session.minutes} minutes</p>
+      <p className="mt-2 text-lg break-words">{plan.goal}</p>
+      <p className="text-muted mt-1">
+        {doneCount(plan)} of {tasks.length} done, {session.minutes} min
+      </p>
+      {!complete && <TimeNote session={session} />}
 
       {plan.source === 'sample' && (
         <p className="bg-sage text-forest mt-5 rounded-md px-4 py-3">
           This is a sample plan. Its tasks are general and weren’t written by AI for your goal.
         </p>
       )}
+      {complete && <CompleteMessage tasks={tasks} />}
 
-      <ol className="mt-8 space-y-4">
-        {session.items.map((item) => (
-          <li key={item.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-2">
-            <span className="text-muted pt-5 text-sm tabular-nums">{formatStart(item.start)}</span>
-            {item.type === 'break' ? (
-              <p className="text-muted border-line border-y border-dashed px-5 py-4">
-                Break, {item.minutes} min
-              </p>
-            ) : (
-              <Task task={item} />
-            )}
-          </li>
-        ))}
-      </ol>
+      <div className="mt-8 items-start gap-8 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div>
+          <Timeline
+            items={items}
+            nextId={current?.id}
+            selectedId={adding ? null : selected.id}
+            onSelect={select}
+            details={wide ? null : details}
+          />
+          {tasks.length < MAX_TASKS ? (
+            !adding && (
+              <button
+                type="button"
+                onClick={() => setDraft(BLANK_TASK)}
+                className={`${linkButton} mt-3 ml-12`}
+              >
+                Add task
+              </button>
+            )
+          ) : (
+            <p className="text-muted mt-4 ml-12 text-sm">A plan can have up to {MAX_TASKS} tasks.</p>
+          )}
+          {adding && !wide && <div className="mt-4">{form}</div>}
+        </div>
+        {wide && (adding ? form : details)}
+      </div>
 
-      <div className="mt-8 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onEditDetails}
-          className="border-forest text-forest hover:bg-sage rounded-md border px-5 py-3 font-medium"
-        >
-          Change details
+      <div className="border-stone mt-10 flex flex-wrap gap-x-8 gap-y-2 border-t pt-5">
+        <button type="button" onClick={onNewPlan} className={linkButton}>
+          New plan
         </button>
         <button
           type="button"
-          onClick={onNewPlan}
-          className="text-forest rounded-md px-5 py-3 font-medium underline underline-offset-4"
+          onClick={() => setDialog('delete-plan')}
+          className="text-alert rounded-md py-2 font-medium underline underline-offset-4"
         >
-          Start a new plan
+          Delete this plan
         </button>
       </div>
+
+      {dialog === 'delete-task' && (
+        <ConfirmDialog
+          title="Delete this task?"
+          confirmLabel="Delete task"
+          onConfirm={confirmDelete}
+          onCancel={() => setDialog(null)}
+        >
+          The task and anything you wrote for it will be gone. The other tasks will share its time.
+        </ConfirmDialog>
+      )}
+      {dialog === 'delete-plan' && (
+        <ConfirmDialog
+          title="Delete this plan?"
+          confirmLabel="Delete plan"
+          onConfirm={onDelete}
+          onCancel={() => setDialog(null)}
+        >
+          Your tasks and summaries will be removed from this browser. You can’t undo this.
+        </ConfirmDialog>
+      )}
     </>
   )
 }

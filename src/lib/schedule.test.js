@@ -1,6 +1,7 @@
 import { MAX_MINUTES, MIN_MINUTES, checkRequest } from '../../functions/shared/rules.js'
+import { createPlan } from './plan.js'
 import { sampleTasks } from './samplePlan.js'
-import { buildSchedule, formatStart, splitMinutes } from './schedule.js'
+import { formatStart, minutesOver, splitMinutes, timelineItems } from './schedule.js'
 
 describe('splitMinutes', () => {
   it('splits 80 minutes 1:2:2:3', () => {
@@ -20,10 +21,13 @@ describe('splitMinutes', () => {
   })
 })
 
-describe('buildSchedule', () => {
+const sessionFor = (tasks, minutes) =>
+  createPlan({ subject: 'a', goal: 'b', minutes }, tasks, 'ai').sessions[0]
+
+describe('timeline', () => {
   it('puts an 85-minute session in order with a break', () => {
     const tasks = ['small', 'medium', 'medium', 'large'].map((size) => ({ size }))
-    const items = buildSchedule(tasks, 85)
+    const items = timelineItems(sessionFor(tasks, 85))
     expect(items.map(({ type, start, minutes }) => [type, start, minutes])).toEqual([
       ['task', 0, 10],
       ['task', 10, 20],
@@ -35,7 +39,8 @@ describe('buildSchedule', () => {
 
   it('adds up exactly for every allowed session length', () => {
     for (let minutes = MIN_MINUTES; minutes <= MAX_MINUTES; minutes += 1) {
-      const items = buildSchedule(sampleTasks(minutes), minutes)
+      const session = sessionFor(sampleTasks(minutes), minutes)
+      const items = timelineItems(session)
       let clock = 0
       for (const item of items) {
         expect(item.start).toBe(clock)
@@ -43,8 +48,9 @@ describe('buildSchedule', () => {
         clock += item.minutes
       }
       expect(clock).toBe(minutes)
+      expect(minutesOver(session)).toBe(0)
       expect(items.filter((item) => item.type === 'break')).toHaveLength(minutes > 60 ? 1 : 0)
-      expect(items.at(-1).title).toBe('Test yourself')
+      expect(items.at(-1).task.title).toBe('Test yourself')
     }
   })
 

@@ -1,18 +1,57 @@
+import { doneCount, nextTask, tasksOf } from '../lib/plan.js'
+
 const UPCOMING = ['Past sessions', 'Settings']
 
-export default function HomeScreen({ onCreate }) {
+function PlanCard({ plan, onContinue }) {
+  const total = tasksOf(plan).length
+  const done = doneCount(plan)
+  const next = nextTask(plan)
+  return (
+    <section aria-label="Your current plan" className="bg-panel mb-6 rounded-lg p-5">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="min-w-0 text-lg font-medium break-words">{plan.subject}</h2>
+        <p className="text-muted shrink-0 text-sm">
+          {done} of {total} done
+        </p>
+      </div>
+      <div className="bg-sage my-3 h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+        <div className="bg-forest h-full" style={{ width: `${(done / total) * 100}%` }} />
+      </div>
+      <p className="text-muted break-words">{next ? `Next: ${next.title}` : 'Plan complete'}</p>
+      <button
+        type="button"
+        onClick={onContinue}
+        className="bg-forest hover:bg-forest-dark mt-4 w-full rounded-md py-3 font-medium text-white"
+      >
+        {next ? 'Continue plan' : 'View plan'}
+      </button>
+    </section>
+  )
+}
+
+export default function HomeScreen({ plan, onCreate, onContinue }) {
   return (
     <>
-      <h1 className="font-heading text-4xl">Ready to study?</h1>
-      <p className="text-muted mt-3 mb-8 text-lg">
-        Turn your goal into a plan you can finish today.
-      </p>
+      <h1 className="font-heading text-4xl">{plan ? 'Welcome back' : 'Ready to study?'}</h1>
+      {plan ? (
+        <div className="mt-6">
+          <PlanCard plan={plan} onContinue={onContinue} />
+        </div>
+      ) : (
+        <p className="text-muted mt-3 mb-8 text-lg">
+          Turn your goal into a plan you can finish today.
+        </p>
+      )}
 
       <div className="space-y-3">
         <button
           type="button"
           onClick={onCreate}
-          className="bg-forest hover:bg-forest-dark w-full rounded-md px-4 py-4 text-left font-medium text-white"
+          className={`w-full rounded-md border px-4 py-4 text-left font-medium ${
+            plan
+              ? 'border-forest text-forest hover:bg-sage'
+              : 'border-forest bg-forest hover:bg-forest-dark text-white'
+          }`}
         >
           Create study session
         </button>
