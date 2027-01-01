@@ -2,7 +2,9 @@
 
 A web app that turns a subject, a goal, and the time you have into a study plan you can finish in one session. To complete a task, you write what you learned before the next one unlocks.
 
-**Status:** Version 1 is in progress. You can create a sample plan in demo mode. The server code for AI plans is written and tested with fake replies, but it isn’t deployed yet.
+**Try it:** https://study-planner-dfa3b.web.app
+
+**Status:** Version 1 is nearly finished. The live app writes plans with AI. The calendar button comes next.
 
 ![Home screen](docs/home.png)
 ![New plan form](docs/new-plan.png)
@@ -15,7 +17,7 @@ A web app that turns a subject, a goal, and the time you have into a study plan 
 | Frontend | React, Vite | In use |
 | Styling | Tailwind CSS | In use |
 | Tests | Vitest, React Testing Library | In use |
-| Backend | Firebase Cloud Functions, Firestore | In use |
+| Backend | Firebase Cloud Functions, Firestore, Hosting | In use |
 | AI | OpenAI API | In use |
 
 ## Run it locally
@@ -41,7 +43,14 @@ Other commands:
 2. In demo mode, the app uses built-in sample tasks. With live AI, it sends the answers to a Cloud Function, which asks OpenAI for tasks and checks the reply.
 3. The app splits the time by task size in a 1:2:3 ratio and adds a 5-minute break to sessions over 60 minutes. The app does this math, not the AI, so the total always matches.
 
-Demo mode is the default. Setting `VITE_AI_MODE=live` at build time turns on live AI, which also needs the Cloud Function to be deployed.
+Demo mode is the default. The live site is built with `VITE_AI_MODE=live`, which also needs the Cloud Function to be deployed.
+
+## How studying works
+
+- Tasks unlock in order. Finishing one takes a summary of at least 20 characters.
+- You can edit, add, move, or delete unfinished tasks. Exact minutes stay fixed, and the other tasks share the time that’s left.
+- Unchecking a task reopens it and the tasks after it, but keeps every summary.
+- The plan is saved in the browser’s local storage, so it stays on one device until accounts arrive in Version 3.
 
 ## Keeping the API key safe
 
@@ -55,8 +64,8 @@ Live AI is limited to 5 requests per visitor and 50 in total each day. Visitors 
 
 - [x] Project setup, home screen, and input form
 - [x] Plan generator, with a demo mode that needs no key
-- [ ] Live AI turned on
-- [ ] Timeline, editing, checkboxes, and required summaries
+- [x] Live AI turned on
+- [x] Timeline, editing, checkboxes, and required summaries
 - [ ] Add to calendar
 
 ### Later versions

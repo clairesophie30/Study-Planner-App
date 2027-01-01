@@ -1,9 +1,9 @@
 const WEIGHTS = { small: 1, medium: 2, large: 3 }
 const STEP = 5
-export const BREAK_MINUTES = 5
+const BREAK_MINUTES = 5
 
-export function breakMinutesFor(sessionMinutes) {
-  return sessionMinutes > 60 ? BREAK_MINUTES : 0
+function breakMinutesFor(session) {
+  return session.minutes > 60 && session.tasks.length > 1 ? BREAK_MINUTES : 0
 }
 
 // Splits minutes 1:2:3 by size, in 5-minute blocks. Every task gets at least one block.
@@ -37,38 +37,72 @@ export function splitMinutes(total, sizes) {
   return minutes
 }
 
-// Returns tasks and the break in order, each with a start time counted from 0.
-export function buildSchedule(tasks, sessionMinutes) {
-  const pause = breakMinutesFor(sessionMinutes)
-  const workMinutes = sessionMinutes - pause
-  const minutes = splitMinutes(workMinutes, tasks.map((task) => task.size))
+const sumMinutes = (tasks) => tasks.reduce((sum, task) => sum + task.minutes, 0)
 
-  // Put the break at the gap between tasks that is closest to halfway.
-  let breakAfter = -1
-  if (pause) {
-    let elapsed = 0
-    let closest = Infinity
-    for (let i = 0; i < tasks.length - 1; i += 1) {
-      elapsed += minutes[i]
-      const distance = Math.abs(elapsed - workMinutes / 2)
-      if (distance < closest) {
-        closest = distance
-        breakAfter = i
-      }
-    }
-  }
+// Finished tasks and exact times stay put. The other tasks share what's left by size.
+function assignMinutes(session) {
+  const isFlexible = (task) => !task.done && !task.fixedMinutes
+  const flexible = session.tasks.filter(isFlexible)
+  const used = session.tasks
+    .filter((task) => !isFlexible(task))
+    .reduce((sum, task) => sum + (task.done ? task.minutes : task.fixedMinutes), 0)
+  const left = session.minutes - breakMinutesFor(session) - used
 
+  const shares =
+    left >= flexible.length * STEP && flexible.length > 0
+      ? splitMinutes(left, flexible.map((task) => task.size))
+      : flexible.map(() => STEP)
+
+  let next = 0
+  return session.tasks.map((task) => {
+    if (task.done) return task
+    return { ...task, minutes: task.fixedMinutes ?? shares[next++] }
+  })
+}
+
+// Puts the break at the gap closest to halfway, unless the student has already passed it.
+function placeBreak(session, tasks) {
+  if (!breakMinutesFor(session)) return null
+  const doneCount = tasks.filter((task) => task.done).length
+  const current = tasks.findIndex((task) => task.id === session.breakAfterId)
+  if (current !== -1 && current < doneCount - 1) return session.breakAfterId
+
+  const middle = sumMinutes(tasks) / 2
+  const first = Math.min(Math.max(doneCount - 1, 0), tasks.length - 2)
+  let elapsed = 0
+  let best = { id: null, distance: Infinity }
+  tasks.slice(0, -1).forEach((task, i) => {
+    elapsed += task.minutes
+    const distance = Math.abs(elapsed - middle)
+    if (i >= first && distance < best.distance) best = { id: task.id, distance }
+  })
+  return best.id
+}
+
+// Run this after every change to a session's tasks.
+export function reflow(session) {
+  const tasks = assignMinutes(session)
+  return { ...session, tasks, breakAfterId: placeBreak(session, tasks) }
+}
+
+// Lists tasks and the break in order, each with a start time counted from 0.
+export function timelineItems(session) {
   const items = []
   let start = 0
-  tasks.forEach((task, i) => {
-    items.push({ ...task, type: 'task', id: `task-${i + 1}`, minutes: minutes[i], start })
-    start += minutes[i]
-    if (i === breakAfter) {
-      items.push({ type: 'break', id: 'break', minutes: pause, start })
-      start += pause
+  for (const task of session.tasks) {
+    items.push({ type: 'task', id: task.id, start, minutes: task.minutes, task })
+    start += task.minutes
+    if (task.id === session.breakAfterId) {
+      items.push({ type: 'break', id: 'break', start, minutes: BREAK_MINUTES })
+      start += BREAK_MINUTES
     }
-  })
+  }
   return items
+}
+
+// Positive when the plan runs over the session, negative when time is left.
+export function minutesOver(session) {
+  return sumMinutes(session.tasks) + breakMinutesFor(session) - session.minutes
 }
 
 export function formatStart(minutes) {

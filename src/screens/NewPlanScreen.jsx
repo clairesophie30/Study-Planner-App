@@ -6,19 +6,11 @@ import {
   MIN_MINUTES,
   checkRequest,
 } from '../../functions/shared/rules.js'
+import FieldError from '../components/FieldError.jsx'
 import { LIVE_AI, createAiPlan, createSamplePlan } from '../lib/generatePlan.js'
 
 const TIME_OPTIONS = [30, 60, 90, 120]
 const fieldClass = 'mt-2 w-full rounded-md border bg-panel px-3 py-3 text-ink'
-
-function FieldError({ id, message }) {
-  if (!message) return null
-  return (
-    <p id={id} className="text-alert mt-2 text-sm">
-      {message}
-    </p>
-  )
-}
 
 export default function NewPlanScreen({ form, onChange, onPlan, live = LIVE_AI }) {
   const [errors, setErrors] = useState({})
