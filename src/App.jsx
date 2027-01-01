@@ -1,12 +1,21 @@
 import { useState } from 'react'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import Header from './components/Header.jsx'
+import { scheduleSession } from './lib/plan.js'
 import { loadPlan, savePlan } from './lib/storage.js'
+import FindTimeScreen from './screens/FindTimeScreen.jsx'
 import HomeScreen from './screens/HomeScreen.jsx'
 import NewPlanScreen from './screens/NewPlanScreen.jsx'
 import PlanScreen from './screens/PlanScreen.jsx'
 
 const EMPTY_FORM = { subject: '', minutes: '60', goal: '' }
+
+const WIDTHS = {
+  home: 'max-w-md',
+  'new-plan': 'max-w-md',
+  plan: 'max-w-5xl',
+  'find-time': 'max-w-2xl',
+}
 
 export default function App() {
   const [screen, setScreen] = useState('home')
@@ -38,7 +47,7 @@ export default function App() {
       <Header onHome={() => go('home')} />
       <main
         className={`mx-auto w-full px-5 pt-10 pb-16 sm:pt-14 ${
-          screen === 'plan' ? 'max-w-5xl' : 'max-w-md'
+          WIDTHS[screen]
         }`}
       >
         {!saved && (
@@ -64,10 +73,22 @@ export default function App() {
             plan={plan}
             onChange={changePlan}
             onNewPlan={createPlan}
+            onFindTime={() => go('find-time')}
             onDelete={() => {
               changePlan(null)
               setForm(EMPTY_FORM)
               go('home')
+            }}
+          />
+        )}
+        {screen === 'find-time' && (
+          <FindTimeScreen
+            plan={plan}
+            onBack={() => go('plan')}
+            onChoose={(start) => {
+              const eventId = plan.sessions[0].eventId ?? crypto.randomUUID()
+              changePlan(scheduleSession(plan, start, eventId))
+              go('plan')
             }}
           />
         )}

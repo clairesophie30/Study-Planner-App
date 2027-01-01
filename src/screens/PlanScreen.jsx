@@ -71,7 +71,7 @@ function CompleteMessage({ tasks }) {
   )
 }
 
-export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
+export default function PlanScreen({ plan, onChange, onNewPlan, onFindTime, onDelete }) {
   const [selectedId, setSelectedId] = useState(() => (nextTask(plan) ?? tasksOf(plan)[0]).id)
   const [draft, setDraft] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -178,6 +178,15 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
       </p>
       {start && !complete && <p className="mt-1">Planned for {formatWhen(start)}</p>}
       {!complete && <TimeNote session={session} />}
+      {!complete && (
+        <button
+          type="button"
+          onClick={onFindTime}
+          className="border-forest text-forest hover:bg-sage mt-4 rounded-md border px-5 py-3 font-medium"
+        >
+          {start ? 'Find another time' : 'Find a time'}
+        </button>
+      )}
 
       {plan.source === 'sample' && (
         <p className="bg-sage text-forest mt-5 rounded-md px-4 py-3">
@@ -220,7 +229,7 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
             onClick={() => setDialog('calendar')}
             className="border-forest text-forest hover:bg-sage rounded-md border px-5 py-3 font-medium"
           >
-            {start ? 'Change calendar time' : 'Add to calendar'}
+            Add to calendar
           </button>
         )}
         <button type="button" onClick={onNewPlan} className={linkButton}>
