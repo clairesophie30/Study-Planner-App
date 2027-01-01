@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Secrets: never commit API keys or service accounts
+.env
+.env.*
+!.env.example
+.secret.local
+*serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+.firebase/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
