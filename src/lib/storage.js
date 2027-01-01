@@ -20,6 +20,14 @@ function isTask(task) {
   )
 }
 
+// Plans saved before the calendar feature don't have these two values.
+function hasValidStart({ startsAt, eventId }) {
+  return (
+    (startsAt == null || (isText(startsAt) && !Number.isNaN(Date.parse(startsAt)))) &&
+    (eventId == null || isText(eventId))
+  )
+}
+
 function isPlan(plan) {
   return (
     plan?.version === 1 &&
@@ -30,6 +38,7 @@ function isPlan(plan) {
     plan.sessions.every(
       (session) =>
         isMinutes(session?.minutes) &&
+        hasValidStart(session) &&
         Array.isArray(session.tasks) &&
         session.tasks.length > 0 &&
         session.tasks.every(isTask),

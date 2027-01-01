@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import CalendarDialog from '../components/CalendarDialog.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import TaskDetails from '../components/TaskDetails.jsx'
 import TaskForm from '../components/TaskForm.jsx'
 import Timeline from '../components/Timeline.jsx'
+import { formatWhen } from '../lib/calendar.js'
 import {
   MAX_TASKS,
   addTask,
@@ -15,6 +17,8 @@ import {
   moveTask,
   newTaskId,
   nextTask,
+  scheduleSession,
+  startOf,
   tasksOf,
   uncheckTask,
   writeSummary,
@@ -81,6 +85,7 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
   const items = timelineItems(session)
   const current = nextTask(plan)
   const complete = isComplete(plan)
+  const start = startOf(plan)
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
 
   useEffect(() => {
@@ -171,6 +176,7 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
       <p className="text-muted mt-1">
         {doneCount(plan)} of {tasks.length} done, {session.minutes} min
       </p>
+      {start && !complete && <p className="mt-1">Planned for {formatWhen(start)}</p>}
       {!complete && <TimeNote session={session} />}
 
       {plan.source === 'sample' && (
@@ -207,7 +213,16 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
         {wide && (adding ? form : details)}
       </div>
 
-      <div className="border-stone mt-10 flex flex-wrap gap-x-8 gap-y-2 border-t pt-5">
+      <div className="border-stone mt-10 flex flex-wrap items-center gap-x-8 gap-y-2 border-t pt-5">
+        {!complete && (
+          <button
+            type="button"
+            onClick={() => setDialog('calendar')}
+            className="border-forest text-forest hover:bg-sage rounded-md border px-5 py-3 font-medium"
+          >
+            {start ? 'Change calendar time' : 'Add to calendar'}
+          </button>
+        )}
         <button type="button" onClick={onNewPlan} className={linkButton}>
           New plan
         </button>
@@ -220,6 +235,16 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onDelete }) {
         </button>
       </div>
 
+      {dialog === 'calendar' && (
+        <CalendarDialog
+          plan={plan}
+          onSchedule={(time, eventId) => {
+            onChange(scheduleSession(plan, time, eventId))
+            setDialog(null)
+          }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
       {dialog === 'delete-task' && (
         <ConfirmDialog
           title="Delete this task?"

@@ -4,7 +4,7 @@ A web app that turns a subject, a goal, and the time you have into a study plan 
 
 **Try it:** https://study-planner-dfa3b.web.app
 
-**Status:** Version 1 is nearly finished. The live app writes plans with AI. The calendar button comes next.
+**Status:** Version 1 is complete. Next, the app will read your class calendar and find time to study.
 
 ![Home screen](docs/home.png)
 ![New plan form](docs/new-plan.png)
@@ -50,6 +50,7 @@ Demo mode is the default. The live site is built with `VITE_AI_MODE=live`, which
 - Tasks unlock in order. Finishing one takes a summary of at least 20 characters.
 - You can edit, add, move, or delete unfinished tasks. Exact minutes stay fixed, and the other tasks share the time that’s left.
 - Unchecking a task reopens it and the tasks after it, but keeps every summary.
+- You can add the session to Google, Apple, or Outlook Calendar. Later edits to the plan don’t change the event.
 - The plan is saved in the browser’s local storage, so it stays on one device until accounts arrive in Version 3.
 
 ## Keeping the API key safe
@@ -66,7 +67,12 @@ Live AI is limited to 5 requests per visitor and 50 in total each day. Visitors 
 - [x] Plan generator, with a demo mode that needs no key
 - [x] Live AI turned on
 - [x] Timeline, editing, checkboxes, and required summaries
-- [ ] Add to calendar
+- [x] Add to calendar
+
+### Next: study around your classes
+
+- [ ] Read a class calendar file and suggest open times
+- [ ] Build a full study schedule across several sessions and classes
 
 ### Later versions
 
