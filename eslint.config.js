@@ -3,7 +3,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist', 'coverage'] },
+  { ignores: ['dist', 'coverage', '**/node_modules'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],
@@ -19,5 +19,9 @@ export default [
       // Core ESLint can't see components used only in JSX, so ignore capitalized names.
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z]' }],
     },
+  },
+  {
+    files: ['functions/**/*.js'],
+    languageOptions: { globals: globals.node },
   },
 ]
