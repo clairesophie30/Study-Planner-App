@@ -31,10 +31,13 @@ function Results({ calendar, minutes, onChoose, onSetup }) {
   return (
     <>
       <WeekView
-        busy={calendar.busy}
-        suggested={shown.map(({ start, end }) => [start, end])}
+        layers={[
+          { label: 'Busy', color: '#c9c5b6', times: calendar.busy },
+          { label: 'Suggested', color: '#24523b', times: shown.map(({ start, end }) => [start, end]) },
+        ]}
         hours={calendar.hours}
-        now={now}
+        start={now}
+        label="Your next 7 days, showing busy and suggested times"
       />
       {times.length === 0 ? (
         <p role="status" className="border-line bg-panel mt-6 rounded-md border px-4 py-3">

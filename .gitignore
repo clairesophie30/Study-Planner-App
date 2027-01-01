@@ -19,3 +19,7 @@ coverage/
 Thumbs.db
 .idea/
 .vscode/
+
+# Calendar exports can hold private events
+*.ics
+*.ical.zip

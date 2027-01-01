@@ -143,7 +143,7 @@ describe('Plan screen', () => {
       throw new Error('full')
     })
     await finishTask(user)
-    expect(screen.getByText(/This browser isn’t saving your plan/)).toBeVisible()
+    expect(screen.getByText(/This browser isn’t saving your work/)).toBeVisible()
     vi.restoreAllMocks()
   })
 

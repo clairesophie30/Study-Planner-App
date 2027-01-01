@@ -4,12 +4,13 @@ A web app that turns a subject, a goal, and the time you have into a study plan 
 
 **Try it:** https://study-planner-dfa3b.web.app
 
-**Status:** Version 1 is complete, and the app can now find study time around your classes. A full schedule across several classes comes next.
+**Status:** Version 1 is complete, and the app can now build a weekly study schedule around your classes. Starting sessions from the schedule comes next.
 
 ![Home screen](docs/home.png)
 ![New plan form](docs/new-plan.png)
 ![Study plan](docs/plan.png)
 ![Open study times around classes](docs/find-time.png)
+![Weekly study schedule](docs/schedule.png)
 
 ## Tech
 
@@ -60,6 +61,13 @@ Demo mode is the default. The live site is built with `VITE_AI_MODE=live`, which
 - The app looks for openings in the next 7 days, within your study hours and with a gap around each event. It handles repeating events, canceled days, and time zones.
 - The file is read in the browser and never uploaded. Only busy times are saved, not event names or places, and you can remove them at any time.
 
+## Building a weekly schedule
+
+1. Add each class with its credits, difficulty, your confidence, and the next exam. The app suggests 2 hours a week per credit, including homework, then adds or removes 25% for each of those. You can set your own hours.
+2. Choose daily limits, a day off, and how many runs you want. By default, busier days get less study time.
+3. The app places runs first, then study sessions. It waits at least an hour after events of 2 hours or longer, and plans at most 2 sessions per class in a day.
+4. If the hours don’t fit, every class is cut by about the same share. The day off stays free.
+
 ## Keeping the API key safe
 
 The OpenAI key is stored in Google Secret Manager, and only the Cloud Function reads it. It is never in the React code or this repository. `.gitignore` also excludes common key files.
@@ -79,7 +87,8 @@ Live AI is limited to 5 requests per visitor and 50 in total each day. Visitors 
 ### Next: study around your classes
 
 - [x] Read a class calendar file and suggest open times
-- [ ] Build a full study schedule across several sessions and classes
+- [x] Build a weekly study schedule across several classes
+- [ ] Start, move, or skip sessions, and add the week to a calendar
 
 ### Later versions
 

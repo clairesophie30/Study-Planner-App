@@ -2,11 +2,13 @@ import { useState } from 'react'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import Header from './components/Header.jsx'
 import { scheduleSession } from './lib/plan.js'
+import { loadSchedule, saveSchedule } from './lib/scheduleStorage.js'
 import { loadPlan, savePlan } from './lib/storage.js'
 import FindTimeScreen from './screens/FindTimeScreen.jsx'
 import HomeScreen from './screens/HomeScreen.jsx'
 import NewPlanScreen from './screens/NewPlanScreen.jsx'
 import PlanScreen from './screens/PlanScreen.jsx'
+import ScheduleScreen from './screens/ScheduleScreen.jsx'
 
 const EMPTY_FORM = { subject: '', minutes: '60', goal: '' }
 
@@ -15,12 +17,14 @@ const WIDTHS = {
   'new-plan': 'max-w-md',
   plan: 'max-w-5xl',
   'find-time': 'max-w-2xl',
+  schedule: 'max-w-2xl',
 }
 
 export default function App() {
   const [screen, setScreen] = useState('home')
   const [form, setForm] = useState(EMPTY_FORM)
   const [plan, setPlan] = useState(loadPlan)
+  const [schedule, setSchedule] = useState(loadSchedule)
   const [saved, setSaved] = useState(true)
   const [askReplace, setAskReplace] = useState(false)
 
@@ -32,6 +36,11 @@ export default function App() {
   function changePlan(next) {
     setPlan(next)
     setSaved(savePlan(next))
+  }
+
+  function changeSchedule(next) {
+    setSchedule(next)
+    setSaved(saveSchedule(next))
   }
 
   function startNew() {
@@ -52,11 +61,17 @@ export default function App() {
       >
         {!saved && (
           <p role="alert" className="border-alert bg-panel mb-6 rounded-md border px-4 py-3">
-            This browser isn’t saving your plan. Keep this tab open so you don’t lose your work.
+            This browser isn’t saving your work. Keep this tab open so you don’t lose it.
           </p>
         )}
         {screen === 'home' && (
-          <HomeScreen plan={plan} onCreate={createPlan} onContinue={() => go('plan')} />
+          <HomeScreen
+            plan={plan}
+            schedule={schedule}
+            onCreate={createPlan}
+            onContinue={() => go('plan')}
+            onSchedule={() => go('schedule')}
+          />
         )}
         {screen === 'new-plan' && (
           <NewPlanScreen
@@ -80,6 +95,9 @@ export default function App() {
               go('home')
             }}
           />
+        )}
+        {screen === 'schedule' && (
+          <ScheduleScreen schedule={schedule} onChange={changeSchedule} />
         )}
         {screen === 'find-time' && (
           <FindTimeScreen

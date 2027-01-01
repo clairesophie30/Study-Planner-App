@@ -1,0 +1,58 @@
+import { CONFIDENCES, DIFFICULTIES } from './classes.js'
+import { DEFAULT_SETTINGS, RUN_LENGTHS, SESSION_LENGTHS } from './weekPlan.js'
+
+const KEY = 'study-planner:schedule'
+export const EMPTY_SCHEDULE = { version: 1, classes: [], settings: DEFAULT_SETTINGS, week: null, changed: false }
+
+const isText = (value) => typeof value === 'string'
+const isRange = ({ start, end }) => Number.isFinite(start) && Number.isFinite(end) && end > start
+
+const isClass = (course) =>
+  isText(course?.id) &&
+  isText(course.name) &&
+  Number.isInteger(course.credits) &&
+  (course.examDate === null || /^\d{4}-\d{2}-\d{2}$/.test(course.examDate)) &&
+  DIFFICULTIES.includes(course.difficulty) &&
+  CONFIDENCES.includes(course.confidence) &&
+  (course.hours === null || Number.isFinite(course.hours))
+
+const isSettings = (settings) =>
+  SESSION_LENGTHS.includes(settings?.sessionMinutes) &&
+  RUN_LENGTHS.includes(settings.runMinutes) &&
+  Number.isInteger(settings.runs) &&
+  Array.isArray(settings.dayLimits) &&
+  settings.dayLimits.length === 7 &&
+  settings.dayLimits.every((limit) => limit === 'auto' || Number.isInteger(limit))
+
+const isWeek = (week) =>
+  week === null ||
+  (Number.isFinite(week?.start) &&
+    Number.isFinite(week.hoursWanted) &&
+    Array.isArray(week.sessions) &&
+    week.sessions.every((session) => isText(session?.id) && isText(session.classId) && isRange(session)) &&
+    Array.isArray(week.runs) &&
+    week.runs.every((run) => Array.isArray(run) && isRange({ start: run[0], end: run[1] })))
+
+export function loadSchedule() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY))
+    const valid =
+      saved?.version === 1 &&
+      Array.isArray(saved.classes) &&
+      saved.classes.every(isClass) &&
+      isSettings(saved.settings) &&
+      isWeek(saved.week)
+    return valid ? saved : EMPTY_SCHEDULE
+  } catch {
+    return EMPTY_SCHEDULE
+  }
+}
+
+export function saveSchedule(schedule) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(schedule))
+    return true
+  } catch {
+    return false
+  }
+}
