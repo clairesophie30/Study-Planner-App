@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+/* All theme colors and fonts live here, so the look can change in one place. */
+@theme {
+  --color-page: #f8f7f2;
+  --color-panel: #ffffff;
+  --color-ink: #24332b;
+  --color-muted: #56655c;
+  --color-forest: #24523b;
+  --color-forest-dark: #193b2a;
+  --color-sage: #dde8df;
+  --color-stone: #eceae1;
+  --color-line: #7f8b82;
+  --font-heading: Georgia, 'Times New Roman', serif;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink min-h-screen antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+}

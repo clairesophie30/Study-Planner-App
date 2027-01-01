@@ -1,0 +1,68 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from './App.jsx'
+
+async function openForm() {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Create study session' }))
+  return user
+}
+
+describe('Home screen', () => {
+  it('opens first', () => {
+    render(<App />)
+    expect(screen.getByRole('heading', { name: 'Ready to study?' })).toBeVisible()
+  })
+
+  it('shows past sessions and settings as unavailable', () => {
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'Past sessions Coming soon' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Settings Coming soon' })).toBeDisabled()
+  })
+})
+
+describe('New plan screen', () => {
+  it('opens from home with all three questions', async () => {
+    await openForm()
+    expect(screen.getByLabelText('Subject')).toBeVisible()
+    expect(screen.getByRole('group', { name: 'Time for this session' })).toBeVisible()
+    expect(screen.getByLabelText('Goal')).toBeVisible()
+  })
+
+  it('accepts a subject and a goal', async () => {
+    const user = await openForm()
+    await user.type(screen.getByLabelText('Subject'), 'Biology')
+    await user.type(screen.getByLabelText('Goal'), 'Pass the quiz')
+    expect(screen.getByLabelText('Subject')).toHaveValue('Biology')
+    expect(screen.getByLabelText('Goal')).toHaveValue('Pass the quiz')
+  })
+
+  it('fills in the minutes from a quick button', async () => {
+    const user = await openForm()
+    await user.click(screen.getByRole('button', { name: '90 minutes' }))
+    expect(screen.getByRole('spinbutton')).toHaveValue(90)
+    expect(screen.getByRole('button', { name: '90 minutes' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '60 minutes' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('clears the quick buttons when a custom time is typed', async () => {
+    const user = await openForm()
+    await user.clear(screen.getByRole('spinbutton'))
+    await user.type(screen.getByRole('spinbutton'), '85')
+    for (const option of [30, 60, 90, 120]) {
+      expect(screen.getByRole('button', { name: `${option} minutes` })).toHaveAttribute('aria-pressed', 'false')
+    }
+  })
+
+  it('keeps Generate plan off until the next update', async () => {
+    await openForm()
+    expect(screen.getByRole('button', { name: 'Generate plan' })).toBeDisabled()
+  })
+
+  it('returns home from the header', async () => {
+    const user = await openForm()
+    await user.click(screen.getByRole('button', { name: 'Study Planner, go to home' }))
+    expect(screen.getByRole('heading', { name: 'Ready to study?' })).toBeVisible()
+  })
+})
