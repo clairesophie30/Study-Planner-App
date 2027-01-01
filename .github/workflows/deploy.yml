@@ -1,0 +1,38 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_AI_MODE: live
+      # Signs in to Google with a short-lived pass, so no key is stored on GitHub.
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/223765444612/locations/global/workloadIdentityPools/github/providers/study-planner
+          service_account: github-deploy@study-planner-dfa3b.iam.gserviceaccount.com
+      - run: npx --yes firebase-tools@16.0.1 deploy --project study-planner-dfa3b --non-interactive
