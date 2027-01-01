@@ -3,14 +3,14 @@ import CalendarSetup from '../components/CalendarSetup.jsx'
 import ClassForm from '../components/ClassForm.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import ScheduleSettings from '../components/ScheduleSettings.jsx'
-import WeekView from '../components/WeekView.jsx'
+import WeekCalendar from '../components/WeekCalendar.jsx'
+import { subtractTimes, weekDays } from '../lib/calendarBlocks.js'
 import { loadCalendar, removeCalendar, saveCalendar } from '../lib/calendarStorage.js'
 import { COLORS, MAX_CLASSES, daysToExam, weeklyHours } from '../lib/classes.js'
-import { DEFAULT_HOURS } from '../lib/freeTime.js'
 import { buildWeek, hoursPlanned, weekIsOver } from '../lib/weekPlan.js'
 
 const BUSY_COLOR = '#c9c5b6'
-const RUN_COLOR = '#d08a3c'
+const RUN_COLOR = '#9a5b14'
 const primary =
   'bg-forest hover:bg-forest-dark disabled:bg-muted rounded-md px-5 py-3 font-medium text-white'
 const linkButton = 'text-forest rounded-md py-2 font-medium underline underline-offset-4'
@@ -91,19 +91,43 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
     ...sessions.map((session) => ({ ...session, ...names.get(session.classId) })),
     ...week.runs.map(([from, to]) => ({ id: `run-${from}`, start: from, end: to, name: 'Run', color: RUN_COLOR })),
   ].sort((a, b) => a.start - b.start)
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
-    return { date, items: items.filter((item) => new Date(item.start).toDateString() === date.toDateString()) }
-  }).filter(({ date }) => date.toDateString() === today || date > new Date())
+  const allDays = weekDays(start)
+  const itemsOn = (date) =>
+    items.filter((item) => new Date(item.start).toDateString() === date.toDateString())
+  const days = allDays
+    .map((date) => ({ date, items: itemsOn(date) }))
+    .filter(({ date }) => date.toDateString() === today || date > new Date())
+  const isOff = (date) => schedule.settings.dayLimits[date.getDay()] === 0
+  const hoursOn = (date) =>
+    hoursPlanned({ sessions: sessions.filter((s) => new Date(s.start).toDateString() === date.toDateString()) })
 
-  const layers = [
-    { label: 'Busy', color: BUSY_COLOR, times: calendar?.busy ?? [] },
-    ...classes.map((course, i) => ({
-      label: course.name,
-      color: COLORS[i],
-      times: sessions.filter((s) => s.classId === course.id).map((s) => [s.start, s.end]),
+  const classTimes = (calendar?.classTimes ?? []).filter(([, , id]) => names.has(id))
+  const blocks = [
+    ...subtractTimes(calendar?.busy ?? [], classTimes).map(([from, to]) => ({
+      id: `busy-${from}`,
+      label: 'Busy',
+      color: BUSY_COLOR,
+      textColor: '#24332b',
+      start: from,
+      end: to,
     })),
-    ...(week.runs.length > 0 ? [{ label: 'Run', color: RUN_COLOR, times: week.runs }] : []),
+    ...classTimes.map(([from, to, id]) => ({
+      id: `class-${id}-${from}`,
+      label: names.get(id).name,
+      kind: 'Class',
+      color: names.get(id).color,
+      light: true,
+      start: from,
+      end: to,
+    })),
+    ...items.map((item) => ({
+      id: item.id,
+      label: item.name,
+      color: item.color,
+      start: item.start,
+      end: item.end,
+      target: days.some(({ date }) => itemsOn(date).includes(item)) ? `item-${item.id}` : null,
+    })),
   ]
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)
 
@@ -141,15 +165,16 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
       )}
 
       <div className="mt-8">
-        <WeekView
-          layers={layers}
-          hours={calendar?.hours ?? DEFAULT_HOURS}
+        <WeekCalendar
           start={start}
-          label="Your 7 days, showing busy times, study sessions, and runs"
+          blocks={blocks}
+          dayNote={(date) => (isOff(date) ? 'Off' : `${hoursOn(date)} h`)}
+          emptyNote={(date) => (isOff(date) && itemsOn(date).length === 0 ? 'Day off' : '')}
+          onSelect={(target) => document.getElementById(target)?.focus()}
         />
       </div>
 
-      <div className="mt-8 space-y-6">
+      <div className="mt-10 max-w-2xl space-y-6">
         {days.map(({ date, items: list }) => (
           <section key={date.getTime()}>
             <h2 className="font-heading text-xl">
@@ -158,12 +183,17 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
             </h2>
             {list.length === 0 ? (
               <p className="text-muted mt-2">
-                {schedule.settings.dayLimits[date.getDay()] === 0 ? 'Day off' : 'Nothing planned'}
+                {isOff(date) ? 'Day off' : 'Nothing planned'}
               </p>
             ) : (
               <ul className="mt-2 space-y-2">
                 {list.map((item) => (
-                  <li key={item.id} className="bg-panel flex items-center gap-4 rounded-lg px-5 py-3">
+                  <li
+                    key={item.id}
+                    id={`item-${item.id}`}
+                    tabIndex={-1}
+                    className="bg-panel focus:outline-forest flex items-center gap-4 rounded-lg px-5 py-3 focus:outline-3"
+                  >
                     <span
                       className="h-4 w-4 shrink-0 rounded-sm"
                       style={{ backgroundColor: item.color }}
@@ -258,8 +288,10 @@ export default function ScheduleScreen({ schedule, onChange }) {
   const course = classes.find((item) => item.id === editingId)
   const title = editing ? (course ? 'Edit class' : 'Add a class') : TITLES[view]
 
+  // The week needs the full width. Forms and lists are easier to read when narrower.
+  const showingWeek = view === 'week' && !editing
   return (
-    <>
+    <div className={showingWeek ? '' : 'mx-auto max-w-2xl'}>
       <h1 ref={heading} tabIndex={-1} className="font-heading text-4xl outline-none">
         {title}
       </h1>
@@ -289,11 +321,12 @@ export default function ScheduleScreen({ schedule, onChange }) {
       {!editing && view === 'settings' && (
         <>
           <p className="text-muted mt-2 mb-8">
-            Your calendar is read in this browser and never uploaded. Only your busy times are saved,
-            not event names.
+            Your calendar is read in this browser and never uploaded. Times that match your classes are
+            labeled. Everything else is saved only as “Busy.”
           </p>
           <CalendarSetup
             saved={calendar}
+            classes={classes}
             minutes={draftSettings.sessionMinutes}
             submitLabel="Build my schedule"
             onReady={(next) => {
@@ -343,6 +376,6 @@ export default function ScheduleScreen({ schedule, onChange }) {
           {course?.name} and its study sessions will be removed from your schedule.
         </ConfirmDialog>
       )}
-    </>
+    </div>
   )
 }

@@ -8,6 +8,7 @@ const GAPS = [0, 5, 10, 15, 20, 30, 45, 60]
 
 export default function CalendarSetup({
   saved,
+  classes,
   minutes,
   submitLabel = 'Find open times',
   onReady,
@@ -29,7 +30,7 @@ export default function CalendarSetup({
     setErrors({})
     setReading(true)
     try {
-      setCalendar(await readCalendar(file))
+      setCalendar(await readCalendar(file, new Date(), classes))
       setFileName(file.name)
     } catch (error) {
       setErrors({ file: error.message })
@@ -44,7 +45,7 @@ export default function CalendarSetup({
     setErrors({ file: fileError, hours: hoursError })
     if (fileError) document.getElementById('calendar-file')?.focus()
     else if (hoursError) document.getElementById('earliest')?.focus()
-    else onReady({ busy: calendar.busy, until: calendar.until, hours })
+    else onReady({ ...calendar, hours })
   }
 
   const update = (field, value) => {

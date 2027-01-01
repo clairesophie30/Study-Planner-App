@@ -103,6 +103,19 @@ DTSTART;TZID=America/New_York:${day}T${time}0000\nDTEND;TZID=America/New_York:${
     },
   )
 
+  it('marks events that match a class without keeping any names', async () => {
+    const at = (day) => `DTSTART:202701${day}T150000Z\nDTEND:202701${day}T160000Z`
+    const named = (uid, name, day) => event(`UID:${uid}\n${at(day)}`).replace('Secret class name', name)
+    const result = await readCalendar(
+      new Blob([wrap(named('1', 'Measurements and Analysis', '05'), named('2', 'Doctor visit', '06'))]),
+      now,
+      [{ id: 'm', name: 'Measurement and Analysis with Thermal Science' }],
+    )
+    expect(result.busy).toHaveLength(2)
+    expect(result.classTimes.map(([, , id]) => id)).toEqual(['m'])
+    expect(JSON.stringify(result)).not.toMatch(/Doctor|Analysis/)
+  })
+
   it('joins times that overlap or touch', () => {
     expect(mergeTimes([[5, 8], [1, 3], [3, 4], [6, 7]])).toEqual([[1, 4], [5, 8]])
   })

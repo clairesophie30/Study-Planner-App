@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import CalendarSetup from '../components/CalendarSetup.jsx'
-import WeekView from '../components/WeekView.jsx'
+import WeekCalendar from '../components/WeekCalendar.jsx'
 import { describeEvent } from '../lib/calendar.js'
 import { loadCalendar, removeCalendar, saveCalendar } from '../lib/calendarStorage.js'
 import { findOpenTimes, hasPassed, rankTimes } from '../lib/freeTime.js'
@@ -30,14 +30,27 @@ function Results({ calendar, minutes, onChoose, onSetup }) {
 
   return (
     <>
-      <WeekView
-        layers={[
-          { label: 'Busy', color: '#c9c5b6', times: calendar.busy },
-          { label: 'Suggested', color: '#24523b', times: shown.map(({ start, end }) => [start, end]) },
-        ]}
-        hours={calendar.hours}
+      <WeekCalendar
         start={now}
-        label="Your next 7 days, showing busy and suggested times"
+        blocks={[
+          ...calendar.busy.map(([start, end]) => ({
+            id: `busy-${start}`,
+            label: 'Busy',
+            color: '#c9c5b6',
+            textColor: '#24332b',
+            start,
+            end,
+          })),
+          ...shown.map(({ start, end }) => ({
+            id: `open-${start}`,
+            label: 'Open time',
+            color: '#24523b',
+            start,
+            end,
+            target: `choose-${start}`,
+          })),
+        ]}
+        onSelect={(target) => document.getElementById(target)?.focus()}
       />
       {times.length === 0 ? (
         <p role="status" className="border-line bg-panel mt-6 rounded-md border px-4 py-3">
@@ -45,7 +58,7 @@ function Results({ calendar, minutes, onChoose, onSetup }) {
           shorter plan.
         </p>
       ) : (
-        <ul className="mt-6 space-y-2">
+        <ul className="mt-8 max-w-2xl space-y-2">
           {shown.map(({ start, end, reason }) => (
             <li
               key={start}
@@ -60,6 +73,7 @@ function Results({ calendar, minutes, onChoose, onSetup }) {
               </div>
               <button
                 type="button"
+                id={`choose-${start}`}
                 aria-label={`Choose ${dayName(start)}, ${clock(start)}`}
                 onClick={() => choose(start)}
                 className="border-forest text-forest hover:bg-sage rounded-md border px-5 py-2.5 font-medium"
@@ -84,7 +98,7 @@ function Results({ calendar, minutes, onChoose, onSetup }) {
   )
 }
 
-export default function FindTimeScreen({ plan, onChoose, onBack }) {
+export default function FindTimeScreen({ plan, classes, onChoose, onBack }) {
   const [calendar, setCalendar] = useState(() => loadCalendar())
   const [setup, setSetup] = useState(!calendar)
   const [saved, setSaved] = useState(true)
@@ -97,7 +111,7 @@ export default function FindTimeScreen({ plan, onChoose, onBack }) {
   useEffect(() => heading.current?.focus(), [setup])
 
   return (
-    <>
+    <div className={setup ? 'mx-auto max-w-2xl' : ''}>
       <h1 ref={heading} tabIndex={-1} className="font-heading text-4xl break-words outline-none">
         {setup ? 'Find time to study' : `Open times for ${plan.subject}`}
       </h1>
@@ -114,6 +128,7 @@ export default function FindTimeScreen({ plan, onChoose, onBack }) {
       {setup ? (
         <CalendarSetup
           saved={calendar}
+          classes={classes}
           minutes={minutes}
           onReady={(next) => {
             setCalendar(next)
@@ -140,6 +155,6 @@ export default function FindTimeScreen({ plan, onChoose, onBack }) {
           </button>
         </>
       )}
-    </>
+    </div>
   )
 }

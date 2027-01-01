@@ -1,4 +1,7 @@
-// Turns a calendar file into a list of busy times. Event names never leave this file.
+import { matchClass } from './calendarBlocks.js'
+
+// Turns a calendar file into busy times. Event names never leave this file. An event that matches
+// one of the student's classes is marked with that class's ID.
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 const MAX_UNZIPPED_BYTES = 30 * 1024 * 1024
 const MAX_REPEATS = 20_000
@@ -49,7 +52,7 @@ function isBusy(event, owner) {
   )
 }
 
-function readEvents(ICAL, text, from, until) {
+function readEvents(ICAL, text, from, until, classes) {
   const calendar = new ICAL.Component(ICAL.parse(text))
   if (calendar.name !== 'vcalendar') throw new Error(NOT_A_CALENDAR)
   const owner = String(calendar.getFirstPropertyValue('x-wr-calname') ?? '').toLowerCase()
@@ -65,13 +68,15 @@ function readEvents(ICAL, text, from, until) {
     groups.set(uid, group)
   }
 
-  const busy = []
+  const found = []
   function add(event, startTime, endTime) {
     if (!isBusy(event, owner)) return
     const zone = event.component.getFirstProperty('dtstart').getParameter('tzid')
     const start = toMs(startTime, zone)
     const end = toMs(endTime, zone)
-    if (end > start && end > from && start < until) busy.push([start, end])
+    if (end > start && end > from && start < until) {
+      found.push({ start, end, classId: matchClass(event.summary ?? '', classes) })
+    }
   }
 
   for (const { main, changes } of groups.values()) {
@@ -95,7 +100,7 @@ function readEvents(ICAL, text, from, until) {
       add(item, startDate, endDate)
     }
   }
-  return busy
+  return found
 }
 
 export function mergeTimes(times) {
@@ -126,7 +131,7 @@ async function readTexts(file) {
   return Object.values(files).map((data) => new TextDecoder().decode(data))
 }
 
-export async function readCalendar(file, now = new Date()) {
+export async function readCalendar(file, now = new Date(), classes = []) {
   if (file.size > MAX_FILE_BYTES) {
     throw new Error('That file is over 10 MB. Export only your class calendar and try again.')
   }
@@ -136,7 +141,14 @@ export async function readCalendar(file, now = new Date()) {
   try {
     const texts = await readTexts(file)
     if (texts.length === 0) throw new Error(NOT_A_CALENDAR)
-    return { busy: mergeTimes(texts.flatMap((text) => readEvents(ICAL, text, from, until))), until }
+    const events = texts.flatMap((text) => readEvents(ICAL, text, from, until, classes))
+    return {
+      busy: mergeTimes(events.map(({ start, end }) => [start, end])),
+      classTimes: events
+        .filter(({ classId }) => classId)
+        .map(({ start, end, classId }) => [start, end, classId]),
+      until,
+    }
   } catch (error) {
     throw new Error(NOT_A_CALENDAR, { cause: error })
   }
