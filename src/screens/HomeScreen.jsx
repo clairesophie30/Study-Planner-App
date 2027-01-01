@@ -32,7 +32,16 @@ function PlanCard({ plan, onContinue }) {
   )
 }
 
-export default function HomeScreen({ plan, onCreate, onContinue }) {
+function nextSession({ classes, week }) {
+  const now = Date.now()
+  for (const { classId, start, end } of week?.sessions ?? []) {
+    const course = classes.find((item) => item.id === classId)
+    if (course && end > now) return `Next: ${course.name}, ${formatWhen(new Date(start))}`
+  }
+  return 'Fit every class around your week'
+}
+
+export default function HomeScreen({ plan, schedule, onCreate, onContinue, onSchedule }) {
   return (
     <>
       <h1 className="font-heading text-4xl">{plan ? 'Welcome back' : 'Ready to study?'}</h1>
@@ -47,6 +56,14 @@ export default function HomeScreen({ plan, onCreate, onContinue }) {
       )}
 
       <div className="space-y-3">
+        <button
+          type="button"
+          onClick={onSchedule}
+          className="border-forest hover:bg-sage w-full rounded-md border px-4 py-4 text-left"
+        >
+          <span className="text-forest block font-medium">My study schedule</span>{' '}
+          <span className="text-muted block text-sm break-words">{nextSession(schedule)}</span>
+        </button>
         <button
           type="button"
           onClick={onCreate}

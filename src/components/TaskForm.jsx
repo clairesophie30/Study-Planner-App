@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { SIZES } from '../../functions/shared/rules.js'
 import { checkTask } from '../lib/plan.js'
+import ChoiceRow from './ChoiceRow.jsx'
 import FieldError from './FieldError.jsx'
 
 const inputClass = 'mt-2 w-full rounded-md border bg-panel px-3 py-3'
@@ -69,27 +70,13 @@ export default function TaskForm({ draft, onDraft, onSave, onCancel, move, onDel
         <textarea {...fieldProps('doneWhen')} rows={2} maxLength={400} />
       </div>
 
-      <fieldset>
-        <legend className="font-medium">Size</legend>
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {SIZES.map((size) => (
-            <label
-              key={size}
-              className="border-forest text-forest has-checked:bg-forest has-focus-visible:outline-forest hover:bg-sage cursor-pointer rounded-md border py-3 text-center capitalize has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2"
-            >
-              <input
-                type="radio"
-                name="task-size"
-                value={size}
-                checked={draft.size === size}
-                onChange={() => update('size', size)}
-                className="sr-only"
-              />
-              {size}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <ChoiceRow
+        legend="Size"
+        name="task-size"
+        options={SIZES}
+        value={draft.size}
+        onChange={(size) => update('size', size)}
+      />
 
       <div>
         <label htmlFor="task-minutes" className="font-medium">

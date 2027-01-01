@@ -6,7 +6,15 @@ import FieldError from './FieldError.jsx'
 const inputClass = 'border-line bg-panel mt-2 w-full rounded-md border px-3 py-3'
 const GAPS = [0, 5, 10, 15, 20, 30, 45, 60]
 
-export default function CalendarSetup({ saved, minutes, onReady, onRemove, onCancel }) {
+export default function CalendarSetup({
+  saved,
+  minutes,
+  submitLabel = 'Find open times',
+  onReady,
+  onRemove,
+  onCancel,
+  children,
+}) {
   const [hours, setHours] = useState(saved?.hours ?? DEFAULT_HOURS)
   const [calendar, setCalendar] = useState(saved)
   const [fileName, setFileName] = useState('')
@@ -133,13 +141,15 @@ export default function CalendarSetup({ saved, minutes, onReady, onRemove, onCan
         </div>
       </div>
 
+      {children}
+
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <button
           type="submit"
           disabled={reading}
           className="bg-forest hover:bg-forest-dark disabled:bg-muted rounded-md px-5 py-3 font-medium text-white"
         >
-          Find open times
+          {submitLabel}
         </button>
         <button
           type="button"

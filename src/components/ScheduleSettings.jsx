@@ -1,0 +1,90 @@
+import { RUN_LENGTHS, SESSION_LENGTHS } from '../lib/weekPlan.js'
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const selectClass = 'border-line bg-panel mt-2 w-full rounded-md border px-3 py-3'
+
+function Select({ id, label, value, onChange, options }) {
+  return (
+    <div>
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={selectClass}
+      >
+        {options.map(([option, text]) => (
+          <option key={option} value={option}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+const LIMITS = [
+  ['auto', 'Automatic'],
+  [0, 'Day off'],
+  ...[1, 2, 3, 4, 5, 6].map((hours) => [hours, `${hours} ${hours === 1 ? 'hour' : 'hours'}`]),
+]
+
+export default function ScheduleSettings({ settings, onChange }) {
+  const update = (field, value) => onChange({ ...settings, [field]: value })
+  return (
+    <>
+      <fieldset>
+        <legend className="font-heading text-xl">Most study time each day</legend>
+        <p className="text-muted mt-1 text-sm">
+          Automatic gives busy days 1 or 2 hours and lighter days 3.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {DAYS.map((day, i) => (
+            <Select
+              key={day}
+              id={`limit-${i}`}
+              label={day}
+              value={settings.dayLimits[i]}
+              options={LIMITS}
+              onChange={(value) =>
+                update(
+                  'dayLimits',
+                  settings.dayLimits.map((limit, j) =>
+                    j === i ? (value === 'auto' ? value : Number(value)) : limit,
+                  ),
+                )
+              }
+            />
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Select
+          id="session-minutes"
+          label="Session length"
+          value={settings.sessionMinutes}
+          options={SESSION_LENGTHS.map((minutes) => [minutes, `${minutes} min`])}
+          onChange={(value) => update('sessionMinutes', Number(value))}
+        />
+        <Select
+          id="runs"
+          label="Runs a week"
+          value={settings.runs}
+          options={[0, 1, 2, 3, 4, 5].map((count) => [count, count === 0 ? 'None' : count])}
+          onChange={(value) => update('runs', Number(value))}
+        />
+        {settings.runs > 0 && (
+          <Select
+            id="run-minutes"
+            label="Time for each run"
+            value={settings.runMinutes}
+            options={RUN_LENGTHS.map((minutes) => [minutes, `${minutes} min`])}
+            onChange={(value) => update('runMinutes', Number(value))}
+          />
+        )}
+      </div>
+    </>
+  )
+}
