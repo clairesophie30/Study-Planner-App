@@ -11,6 +11,8 @@ export function createPlan({ subject, goal, minutes }, tasks, source) {
   const session = {
     minutes,
     breakAfterId: null,
+    startsAt: null,
+    eventId: null,
     tasks: tasks.map((task, i) => ({
       ...task,
       id: `task-${i + 1}`,
@@ -39,7 +41,15 @@ const replaceTask = (plan, id, change) =>
 
 const findOpen = (plan, id) => tasksOf(plan).find((task) => task.id === id && !task.done)
 
+export const startOf = (plan) =>
+  plan.sessions[0].startsAt ? new Date(plan.sessions[0].startsAt) : null
+
 // Each action returns a new plan, or the same plan if the change isn't allowed.
+
+export function scheduleSession(plan, start, eventId) {
+  const [session, ...rest] = plan.sessions
+  return { ...plan, sessions: [{ ...session, startsAt: start.toISOString(), eventId }, ...rest] }
+}
 
 export function writeSummary(plan, id, summary) {
   return findOpen(plan, id) ? withTasks(plan, replaceTask(plan, id, { summary })) : plan

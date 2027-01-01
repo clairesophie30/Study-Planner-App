@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App.jsx'
 import { createSamplePlan } from '../lib/generatePlan.js'
@@ -145,5 +145,27 @@ describe('Plan screen', () => {
     await finishTask(user)
     expect(screen.getByText(/This browser isn’t saving your plan/)).toBeVisible()
     vi.restoreAllMocks()
+  })
+
+  it('opens Google Calendar and shows the planned time', async () => {
+    const { user } = await openPlan()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    await user.click(button('Add to calendar'))
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2020-01-01' } })
+    await user.click(button('Open in Google Calendar'))
+    expect(screen.getByText(/hasn’t passed yet/)).toBeVisible()
+    expect(open).not.toHaveBeenCalled()
+
+    const year = new Date().getFullYear() + 1
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: `${year}-03-02` } })
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '16:00' } })
+    await user.click(button('Open in Google Calendar'))
+    expect(open.mock.calls[0][0]).toMatch(/^https:\/\/calendar\.google\.com/)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText(/Planned for .*March 2/)).toBeVisible()
+
+    await user.click(button('Study Planner, go to home'))
+    expect(screen.getByText(/Planned for .*March 2/)).toBeVisible()
+    open.mockRestore()
   })
 })

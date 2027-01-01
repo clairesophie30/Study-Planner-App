@@ -1,27 +1,8 @@
-import { useEffect, useRef } from 'react'
+import Dialog from './Dialog.jsx'
 
 export default function ConfirmDialog({ title, children, confirmLabel, onConfirm, onCancel }) {
-  const dialog = useRef(null)
-
-  useEffect(() => {
-    const element = dialog.current
-    element.showModal()
-    return () => element.close()
-  }, [])
-
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="dialog-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        onCancel()
-      }}
-      className="bg-panel text-ink m-auto w-[min(26rem,calc(100%-2.5rem))] rounded-lg p-6 backdrop:bg-black/50"
-    >
-      <h2 id="dialog-title" className="font-heading text-2xl">
-        {title}
-      </h2>
+    <Dialog title={title} onCancel={onCancel}>
       <p className="mt-3">{children}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <button
@@ -40,6 +21,6 @@ export default function ConfirmDialog({ title, children, confirmLabel, onConfirm
           Cancel
         </button>
       </div>
-    </dialog>
+    </Dialog>
   )
 }

@@ -13,6 +13,21 @@ describe('saved plan', () => {
     expect(loadPlan()).toBeNull()
   })
 
+  it('still opens plans saved before the calendar feature', () => {
+    const old = structuredClone(plan)
+    delete old.sessions[0].startsAt
+    delete old.sessions[0].eventId
+    savePlan(old)
+    expect(loadPlan()).toEqual(old)
+  })
+
+  it('ignores a plan with a broken start time', () => {
+    const broken = structuredClone(plan)
+    broken.sessions[0].startsAt = 'soon'
+    savePlan(broken)
+    expect(loadPlan()).toBeNull()
+  })
+
   it.each(['not json', 'null', '{}', '{"version":1,"subject":"a","goal":"b","sessions":[{"minutes":60,"tasks":[{}]}]}'])(
     'ignores damaged data: %s',
     (text) => {

@@ -1,4 +1,5 @@
-import { doneCount, nextTask, tasksOf } from '../lib/plan.js'
+import { formatWhen } from '../lib/calendar.js'
+import { doneCount, nextTask, startOf, tasksOf } from '../lib/plan.js'
 
 const UPCOMING = ['Past sessions', 'Settings']
 
@@ -6,6 +7,7 @@ function PlanCard({ plan, onContinue }) {
   const total = tasksOf(plan).length
   const done = doneCount(plan)
   const next = nextTask(plan)
+  const start = startOf(plan)
   return (
     <section aria-label="Your current plan" className="bg-panel mb-6 rounded-lg p-5">
       <div className="flex items-baseline justify-between gap-4">
@@ -18,6 +20,7 @@ function PlanCard({ plan, onContinue }) {
         <div className="bg-forest h-full" style={{ width: `${(done / total) * 100}%` }} />
       </div>
       <p className="text-muted break-words">{next ? `Next: ${next.title}` : 'Plan complete'}</p>
+      {start && next && <p className="mt-1">Planned for {formatWhen(start)}</p>}
       <button
         type="button"
         onClick={onContinue}
