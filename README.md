@@ -15,8 +15,8 @@ A web app that turns a subject, a goal, and the time you have into a study plan 
 | Frontend | React, Vite | In use |
 | Styling | Tailwind CSS | In use |
 | Tests | Vitest, React Testing Library | In use |
-| Backend | Firebase Cloud Functions, Firestore | Written, not deployed yet |
-| AI | OpenAI API | Written, not deployed yet |
+| Backend | Firebase Cloud Functions, Firestore | In use |
+| AI | OpenAI API | In use |
 
 ## Run it locally
 
