@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 
-export const VISITOR_DAILY_LIMIT = 5
+export const VISITOR_DAILY_LIMIT = 10
 export const TOTAL_DAILY_LIMIT = 50
 
 // Turns an IP address into an ID that can't be reversed without the secret, and changes daily.

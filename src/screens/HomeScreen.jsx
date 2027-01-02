@@ -3,31 +3,52 @@ import { doneCount, nextTask, startOf, tasksOf } from '../lib/plan.js'
 
 const UPCOMING = ['Past sessions', 'Settings']
 
-function PlanCard({ plan, timeZone, onContinue }) {
+function PlanCard({ plan, timeZone, onOpen }) {
   const total = tasksOf(plan).length
   const done = doneCount(plan)
   const next = nextTask(plan)
   const start = startOf(plan)
   return (
-    <section aria-label="Your current plan" className="bg-panel mb-6 rounded-lg p-5">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="min-w-0 text-lg font-medium break-words">{plan.subject}</h2>
-        <p className="text-muted shrink-0 text-sm">
-          {done} of {total} done
-        </p>
-      </div>
-      <div className="bg-sage my-3 h-1.5 overflow-hidden rounded-full" aria-hidden="true">
-        <div className="bg-forest h-full" style={{ width: `${(done / total) * 100}%` }} />
-      </div>
-      <p className="text-muted break-words">{next ? `Next: ${next.title}` : 'Plan complete'}</p>
-      {start && next && <p className="mt-1">Planned for {formatWhen(start, timeZone)}</p>}
+    <li>
       <button
         type="button"
-        onClick={onContinue}
-        className="bg-forest hover:bg-forest-dark mt-4 w-full rounded-md py-3 font-medium text-white"
+        onClick={onOpen}
+        className="bg-panel hover:bg-sage block w-full rounded-lg p-5 text-left"
       >
-        {next ? 'Continue plan' : 'View plan'}
+        <span className="flex items-baseline justify-between gap-4">
+          <span className="min-w-0 text-lg font-medium break-words">{plan.subject}</span>{' '}
+          <span className="text-muted shrink-0 text-sm">
+            {done} of {total} done
+          </span>
+        </span>{' '}
+        <span className="text-muted block text-sm break-words">{plan.goal}</span>
+        {next && (
+          <>
+            <span className="bg-sage my-3 block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+              <span className="bg-forest block h-full" style={{ width: `${(done / total) * 100}%` }} />
+            </span>{' '}
+            <span className="block break-words">Next: {next.title}</span>
+            {start && <span className="block">Planned for {formatWhen(start, timeZone)}</span>}
+          </>
+        )}{' '}
+        <span className="text-forest mt-2 block font-medium underline underline-offset-4">
+          {next ? 'Continue plan' : 'View plan'}
+        </span>
       </button>
+    </li>
+  )
+}
+
+function PlanList({ title, plans, timeZone, onOpen }) {
+  if (plans.length === 0) return null
+  return (
+    <section className="mt-10">
+      <h2 className="font-heading text-2xl">{title}</h2>
+      <ul className="mt-3 space-y-3">
+        {plans.map(({ id, plan }) => (
+          <PlanCard key={id} plan={plan} timeZone={timeZone} onOpen={() => onOpen(id)} />
+        ))}
+      </ul>
     </section>
   )
 }
@@ -43,21 +64,18 @@ function nextSession({ classes, settings, week, notices = [] }) {
   return 'Fit every class around your week'
 }
 
-export default function HomeScreen({ plan, schedule, onCreate, onContinue, onSchedule }) {
+export default function HomeScreen({ plans, schedule, onCreate, onOpen, onSchedule }) {
+  const { timeZone } = schedule.settings
+  const isFinished = ({ plan }) => nextTask(plan) === null
+  const returning = plans.length > 0 || schedule.week !== null
   return (
     <>
-      <h1 className="font-heading text-4xl">{plan ? 'Welcome back' : 'Ready to study?'}</h1>
-      {plan ? (
-        <div className="mt-6">
-          <PlanCard plan={plan} timeZone={schedule.settings.timeZone} onContinue={onContinue} />
-        </div>
-      ) : (
-        <p className="text-muted mt-3 mb-8 text-lg">
-          Turn your goal into a plan you can finish today.
-        </p>
+      <h1 className="font-heading text-4xl">{returning ? 'Welcome back' : 'Ready to study?'}</h1>
+      {!returning && (
+        <p className="text-muted mt-3 text-lg">Turn your goal into a plan you can finish today.</p>
       )}
 
-      <div className="space-y-3">
+      <div className="mt-8 space-y-3">
         <button
           type="button"
           onClick={onSchedule}
@@ -69,15 +87,20 @@ export default function HomeScreen({ plan, schedule, onCreate, onContinue, onSch
         <button
           type="button"
           onClick={onCreate}
-          className={`w-full rounded-md border px-4 py-4 text-left font-medium ${
-            plan
-              ? 'border-forest text-forest hover:bg-sage'
-              : 'border-forest bg-forest hover:bg-forest-dark text-white'
-          }`}
+          className="bg-forest hover:bg-forest-dark w-full rounded-md px-4 py-4 text-left font-medium text-white"
         >
           Create study session
         </button>
+      </div>
 
+      <PlanList
+        title="Your plans"
+        plans={plans.filter((entry) => !isFinished(entry))}
+        {...{ timeZone, onOpen }}
+      />
+      <PlanList title="Finished" plans={plans.filter(isFinished)} {...{ timeZone, onOpen }} />
+
+      <div className="mt-10 space-y-3">
         {UPCOMING.map((name) => (
           <button
             key={name}

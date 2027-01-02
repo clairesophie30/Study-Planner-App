@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App.jsx'
 import { createSamplePlan } from '../lib/generatePlan.js'
-import { savePlan } from '../lib/storage.js'
+import { savePlans } from '../lib/storage.js'
 
 const LEARNED = 'Cells turn glucose into energy.'
 const button = (name) => screen.getByRole('button', { name })
@@ -10,9 +10,9 @@ const details = () => within(screen.getByRole('region', { name: 'Task details' }
 
 async function openPlan() {
   const user = userEvent.setup()
-  savePlan(createSamplePlan({ subject: 'Biology', goal: 'Pass the quiz', minutes: 60 }))
+  savePlans([{ id: 'one', plan: createSamplePlan({ subject: 'Biology', goal: 'Pass the quiz', minutes: 60 }) }])
   const view = render(<App />)
-  await user.click(button('Continue plan'))
+  await user.click(button(/Continue plan$/))
   return { user, ...view }
 }
 
@@ -68,7 +68,7 @@ describe('Plan screen', () => {
     unmount()
     render(<App />)
     expect(screen.getByText('1 of 4 done')).toBeVisible()
-    await user.click(button('Continue plan'))
+    await user.click(button(/Continue plan$/))
     await user.click(button('Mark complete'))
     expect(screen.getByLabelText('What did you learn?')).toHaveValue('Half a thought')
   })
@@ -126,15 +126,35 @@ describe('Plan screen', () => {
     expect(localStorage).toHaveLength(0)
   })
 
-  it('asks before replacing a plan, and keeps the old one until the new one is ready', async () => {
+  it('keeps every plan separate', async () => {
+    const { user, unmount } = await openPlan()
+    await user.click(button('New plan'))
+    expect(screen.getByLabelText('Subject')).toHaveValue('')
+    await user.type(screen.getByLabelText('Subject'), 'History')
+    await user.type(screen.getByLabelText('Goal'), 'Outline my essay')
+    await user.click(button('Generate plan'))
+    await finishTask(user)
+
+    unmount()
+    render(<App />)
+    expect(button(/^Biology 0 of 4 done/)).toBeVisible()
+    await user.click(button(/^History 1 of 4 done/))
+    expect(screen.getByRole('heading', { level: 1, name: 'History' })).toBeVisible()
+
+    await user.click(button('Delete this plan'))
+    await user.click(button('Delete plan'))
+    expect(screen.queryByText('History')).toBeNull()
+    expect(button(/^Biology 0 of 4 done/)).toBeVisible()
+  })
+
+  it('moves a plan to Finished when every task is done', async () => {
     const { user } = await openPlan()
-    await user.click(button('New plan'))
-    await user.click(button('Cancel'))
-    expect(screen.getByRole('heading', { level: 1, name: 'Biology' })).toBeVisible()
-    await user.click(button('New plan'))
-    await user.click(button('Start a new plan'))
+    for (let i = 0; i < 4; i += 1) await finishTask(user)
     await user.click(button('Study Planner, go to home'))
-    expect(button('Continue plan')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Finished' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Your plans' })).toBeNull()
+    await user.click(button(/View plan$/))
+    expect(screen.getByRole('heading', { name: 'Plan complete' })).toBeVisible()
   })
 
   it('warns when the browser cannot save', async () => {
