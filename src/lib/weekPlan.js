@@ -1,6 +1,7 @@
 import { daysToExam, weeklyHours } from './classes.js'
 import { nextDays } from './freeTime.js'
 import { isStarted } from './sessions.js'
+import { dueThisWeek } from './syllabus.js'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -23,6 +24,8 @@ export const DEFAULT_SETTINGS = {
 }
 
 const roundUp = (ms) => Math.ceil(ms / ROUND_TO) * ROUND_TO
+const daysFrom = (day, ms) =>
+  Math.round((new Date(ms).setHours(12, 0, 0, 0) - new Date(day).setHours(12, 0, 0, 0)) / (24 * HOUR))
 const sum = (numbers) => numbers.reduce((total, number) => total + number, 0)
 
 // Hours of events on one day, including events outside study hours.
@@ -158,6 +161,7 @@ export function buildWeek({ classes, settings, busy, hours, now = new Date(), ke
   const left = shareSessions(wanted, slots.length)
   const target = [...left]
   const examIn = classes.map((course) => daysToExam(course, now))
+  const dueIn = classes.map((course) => dueThisWeek(course, now))
   const urgency = classes.map(
     (course, i) =>
       (course.difficulty === 'hard' ? 0.02 : 0) +
@@ -175,7 +179,14 @@ export function buildWeek({ classes, settings, busy, hours, now = new Date(), ke
       ).length
       if (left[i] === 0 || count >= MAX_PER_CLASS_PER_DAY) return
       const beforeExam = examIn[i] !== null && examIn[i] < 7 && dayIndex < examIn[i]
-      const score = left[i] / target[i] + urgency[i] - count + (beforeExam ? 0.5 : 0)
+      // Something is due soon and this class has no session before it yet.
+      const nextDue = dueIn[i].find((due) => dayIndex < Math.max(due, 1))
+      const ready = [...sessions, ...kept].some(
+        ({ classId, start: other }) =>
+          classId === course.id && daysFrom(days[0].day, other) < Math.max(nextDue, 1),
+      )
+      const beforeDue = nextDue !== undefined && !ready
+      const score = left[i] / target[i] + urgency[i] - count + (beforeExam ? 0.5 : 0) + (beforeDue ? 1 : 0)
       if (score > best) {
         best = score
         pick = i

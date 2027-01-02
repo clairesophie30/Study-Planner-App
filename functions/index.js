@@ -7,6 +7,7 @@ import { CALENDAR_LIMITS, createCalendarHandler, fetchCalendar } from './lib/cal
 import { createHandler } from './lib/handler.js'
 import { reserveRequest } from './lib/limits.js'
 import { requestTasks } from './lib/openai.js'
+import { SYLLABUS_LIMITS, createSyllabusHandler, requestItems } from './lib/syllabus.js'
 
 initializeApp()
 
@@ -45,5 +46,21 @@ export const readCalendar = onRequest(
       reserveRequest(getFirestore(), { ip, secret: openAiKey.value(), limits: CALENDAR_LIMITS }),
     readCalendar: fetchCalendar,
     logError: (error) => logger.error('Calendar request failed', { reason: error.name }),
+  }),
+)
+
+export const readSyllabus = onRequest(
+  {
+    region: 'us-central1',
+    secrets: [openAiKey],
+    maxInstances: 3,
+    timeoutSeconds: 60,
+    invoker: 'public',
+  },
+  createSyllabusHandler({
+    reserve: (ip) =>
+      reserveRequest(getFirestore(), { ip, secret: openAiKey.value(), limits: SYLLABUS_LIMITS }),
+    readSyllabus: (input) => requestItems(input, openAiKey.value()),
+    logError: (error) => logger.error('Syllabus request failed', { reason: error.message }),
   }),
 )

@@ -11,6 +11,10 @@
         "source": "/api/calendar",
         "function": { "functionId": "readCalendar", "region": "us-central1" }
       },
+      {
+        "source": "/api/syllabus",
+        "function": { "functionId": "readSyllabus", "region": "us-central1" }
+      },
       { "source": "**", "destination": "/index.html" }
     ]
   },

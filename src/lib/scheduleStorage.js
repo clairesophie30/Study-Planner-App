@@ -1,3 +1,4 @@
+import { ITEM_TYPES, isDate } from '../../functions/shared/syllabusRules.js'
 import { CONFIDENCES, DIFFICULTIES } from './classes.js'
 import { isZone } from './timeZone.js'
 import { isPlan } from './storage.js'
@@ -9,6 +10,10 @@ export const EMPTY_SCHEDULE = { version: 1, classes: [], settings: DEFAULT_SETTI
 const isText = (value) => typeof value === 'string'
 const isRange = ({ start, end }) => Number.isFinite(start) && Number.isFinite(end) && end > start
 
+const isSyllabus = (items) =>
+  Array.isArray(items) &&
+  items.every((item) => ITEM_TYPES.includes(item?.type) && isText(item.title) && isDate(item.date))
+
 const isClass = (course) =>
   isText(course?.id) &&
   isText(course.name) &&
@@ -16,7 +21,8 @@ const isClass = (course) =>
   (course.examDate === null || /^\d{4}-\d{2}-\d{2}$/.test(course.examDate)) &&
   DIFFICULTIES.includes(course.difficulty) &&
   CONFIDENCES.includes(course.confidence) &&
-  (course.hours === null || Number.isFinite(course.hours))
+  (course.hours === null || Number.isFinite(course.hours)) &&
+  (course.syllabus == null || isSyllabus(course.syllabus))
 
 const isSettings = (settings) =>
   SESSION_LENGTHS.includes(settings?.sessionMinutes) &&

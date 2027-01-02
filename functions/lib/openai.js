@@ -60,16 +60,19 @@ export function buildRequest({ subject, goal, minutes }) {
 const isText = (value, max) =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max
 
-// Never trust the AI's reply: check every field before sending it to the browser.
-export function readTasks(reply, taskCount) {
+export function readJson(reply) {
   const text = (reply?.output ?? [])
     .filter((item) => item.type === 'message')
     .flatMap((item) => item.content ?? [])
     .filter((part) => part.type === 'output_text')
     .map((part) => part.text)
     .join('')
+  return JSON.parse(text)
+}
 
-  const tasks = JSON.parse(text).tasks
+// Never trust the AI's reply: check every field before sending it to the browser.
+export function readTasks(reply, taskCount) {
+  const { tasks } = readJson(reply)
   const valid =
     Array.isArray(tasks) &&
     tasks.length === taskCount &&
@@ -93,17 +96,21 @@ export function readTasks(reply, taskCount) {
   }))
 }
 
-export async function requestTasks(input, apiKey, fetchImpl = fetch) {
+export async function askOpenAi(request, apiKey, fetchImpl = fetch) {
   const response = await fetchImpl('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey.trim()}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(buildRequest(input)),
+    body: JSON.stringify(request),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   // Log only the status. The response body could repeat what the student typed.
   if (!response.ok) throw new Error(`OpenAI returned status ${response.status}`)
-  return readTasks(await response.json(), taskCountFor(input.minutes))
+  return response.json()
+}
+
+export async function requestTasks(input, apiKey, fetchImpl = fetch) {
+  return readTasks(await askOpenAi(buildRequest(input), apiKey, fetchImpl), taskCountFor(input.minutes))
 }
