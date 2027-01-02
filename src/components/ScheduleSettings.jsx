@@ -1,4 +1,4 @@
-import { US_ZONES, computerZone } from '../lib/timeZone.js'
+import { US_ZONES, computerZone, zoneName, zoneNote } from '../lib/timeZone.js'
 import { RUN_LENGTHS, SESSION_LENGTHS } from '../lib/weekPlan.js'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -38,10 +38,26 @@ const otherZones = () => {
   return Intl.supportedValuesOf('timeZone').filter((zone) => !common.has(zone))
 }
 
-export default function ScheduleSettings({ settings, onChange }) {
+export default function ScheduleSettings({ settings, calendarZone, onChange }) {
+  const mismatch = !settings.timeZone && zoneNote(calendarZone)
   const update = (field, value) => onChange({ ...settings, [field]: value })
   return (
     <>
+      {mismatch && (
+        <div role="status" className="bg-sage rounded-md px-5 py-4">
+          <p>
+            Your calendar is set to {mismatch}, but this computer is on {zoneName(computerZone())}.
+            Where will you be that week?
+          </p>
+          <button
+            type="button"
+            onClick={() => update('timeZone', calendarZone)}
+            className="text-forest rounded-md py-2 font-medium underline underline-offset-4"
+          >
+            Use {mismatch}
+          </button>
+        </div>
+      )}
       <div>
         <label htmlFor="time-zone" className="font-medium">
           Time zone

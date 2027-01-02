@@ -1,9 +1,10 @@
 import { CONFIDENCES, DIFFICULTIES } from './classes.js'
 import { isZone } from './timeZone.js'
+import { isPlan } from './storage.js'
 import { DEFAULT_SETTINGS, RUN_LENGTHS, SESSION_LENGTHS } from './weekPlan.js'
 
 const KEY = 'study-planner:schedule'
-export const EMPTY_SCHEDULE = { version: 1, classes: [], settings: DEFAULT_SETTINGS, week: null, changed: false, notices: [] }
+export const EMPTY_SCHEDULE = { version: 1, classes: [], settings: DEFAULT_SETTINGS, week: null, changed: false, notices: [], history: [] }
 
 const isText = (value) => typeof value === 'string'
 const isRange = ({ start, end }) => Number.isFinite(start) && Number.isFinite(end) && end > start
@@ -26,12 +27,23 @@ const isSettings = (settings) =>
   settings.dayLimits.length === 7 &&
   settings.dayLimits.every((limit) => limit === 'auto' || Number.isInteger(limit))
 
+const isOptional = (value, type) => value == null || typeof value === type
+const isSession = (session) =>
+  isText(session?.id) &&
+  isText(session.classId) &&
+  isRange(session) &&
+  (session.plan == null || isPlan(session.plan)) &&
+  isOptional(session.goal, 'string') &&
+  isOptional(session.summary, 'string') &&
+  isOptional(session.own, 'boolean') &&
+  isOptional(session.done, 'boolean')
+
 const isWeek = (week) =>
   week === null ||
   (Number.isFinite(week?.start) &&
     Number.isFinite(week.hoursWanted) &&
     Array.isArray(week.sessions) &&
-    week.sessions.every((session) => isText(session?.id) && isText(session.classId) && isRange(session)) &&
+    week.sessions.every(isSession) &&
     Array.isArray(week.runs) &&
     week.runs.every((run) => Array.isArray(run) && isRange({ start: run[0], end: run[1] })))
 
@@ -53,7 +65,8 @@ export function loadSchedule() {
       saved.classes.every(isClass) &&
       isSettings(saved.settings) &&
       isWeek(saved.week) &&
-      isNotices(saved.notices)
+      isNotices(saved.notices) &&
+      (saved.history == null || (Array.isArray(saved.history) && saved.history.every(isSession)))
     return valid ? saved : EMPTY_SCHEDULE
   } catch {
     return EMPTY_SCHEDULE

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App.jsx'
 import { saveCalendar } from '../lib/calendarStorage.js'
@@ -133,6 +133,22 @@ describe('My study schedule', () => {
     await user.click(button(/^My study schedule/))
     await user.click(button('Build my schedule'))
     expect(screen.getByRole('heading', { name: /^Today/ })).toBeVisible()
+  })
+
+  it('points out when the calendar uses another time zone', async () => {
+    const { user } = await open({ calendar: false })
+    saveCalendar({
+      busy: [], until: Date.now() + 60 * 86_400_000, hours: DEFAULT_HOURS, calendarZone: 'Pacific/Kiritimati',
+    })
+    cleanup()
+    render(<App />)
+    await user.click(button(/^My study schedule/))
+    await addClass(user, 'Physics')
+    await user.click(button('Calendar, limits, and runs'))
+    expect(screen.getByText(/Your calendar is set to Line Islands Time/)).toBeVisible()
+    await user.click(button('Use Line Islands Time'))
+    expect(screen.getByLabelText('Time zone')).toHaveValue('Pacific/Kiritimati')
+    expect(screen.queryByText(/Your calendar is set to/)).toBeNull()
   })
 
   describe('with a live calendar', () => {

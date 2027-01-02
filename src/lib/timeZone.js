@@ -90,9 +90,13 @@ const moveWeek = (week, move) => ({
 export const weekToWall = (week, timeZone) => moveWeek(week, (ms) => toWall(ms, timeZone))
 export const weekFromWall = (week, timeZone) => moveWeek(week, (ms) => fromWall(ms, timeZone))
 
+export function zoneName(timeZone, now = Date.now()) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' }).formatToParts(now)
+  return parts.find(({ type }) => type === 'timeZoneName').value
+}
+
 // A name like "Eastern Time", or '' when the schedule already matches the computer's clock.
 export function zoneNote(timeZone, now = Date.now()) {
   if (!timeZone || toWall(now, timeZone).getTime() === toWall(now, computerZone()).getTime()) return ''
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' }).formatToParts(now)
-  return parts.find(({ type }) => type === 'timeZoneName').value
+  return zoneName(timeZone, now)
 }

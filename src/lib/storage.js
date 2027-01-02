@@ -28,7 +28,7 @@ function hasValidStart({ startsAt, eventId }) {
   )
 }
 
-function isPlan(plan) {
+export function isPlan(plan) {
   return (
     plan?.version === 1 &&
     isText(plan.subject) &&

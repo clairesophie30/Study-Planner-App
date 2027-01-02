@@ -1,5 +1,6 @@
 import { daysToExam, weeklyHours } from './classes.js'
 import { nextDays } from './freeTime.js'
+import { isStarted } from './sessions.js'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -112,7 +113,8 @@ export function shareSessions(wanted, room) {
   return result
 }
 
-export function buildWeek({ classes, settings, busy, hours, now = new Date() }) {
+// kept holds sessions the student already started. They stay put, and the rest is planned around them.
+export function buildWeek({ classes, settings, busy, hours, now = new Date(), kept = [] }) {
   const gap = hours.gap * MINUTE
   const length = settings.sessionMinutes * MINUTE
   const days = nextDays(now, hours).map((entry) => ({
@@ -121,19 +123,26 @@ export function buildWeek({ classes, settings, busy, hours, now = new Date() }) 
     limit: limitFor(entry.day, settings, busy),
   }))
 
-  const runs = placeRuns(days, busy, settings, gap)
-  const taken = [...busy, ...runs].sort((a, b) => a[0] - b[0])
-  const isRun = new Set(runs)
+  const keptTimes = kept.map(({ start, end }) => [start, end])
+  const blocked = [...busy, ...keptTimes].sort((a, b) => a[0] - b[0])
+  const keptOn = days.map(({ day }) =>
+    kept.filter(({ start }) => new Date(start).toDateString() === day.toDateString()),
+  )
+
+  const runs = placeRuns(days, blocked, settings, gap)
+  const taken = [...blocked, ...runs].sort((a, b) => a[0] - b[0])
+  const isPlanned = new Set([...runs, ...keptTimes])
   const restAfter = (event) =>
-    !isRun.has(event) && event[1] - event[0] >= LONG_EVENT ? Math.max(gap, LONG_EVENT_REST) : gap
+    !isPlanned.has(event) && event[1] - event[0] >= LONG_EVENT ? Math.max(gap, LONG_EVENT_REST) : gap
 
   const slots = days.flatMap(({ open, close, limit }, dayIndex) => {
-    const room = Math.floor((limit * HOUR) / length)
+    const used = sum(keptOn[dayIndex].map(({ start, end }) => end - start))
+    const room = Math.max(0, Math.floor((limit * HOUR - used) / length))
     const found = []
     for (const [from, to] of openStretches(taken, open, close, gap, restAfter)) {
       let start = roundUp(from)
       while (found.length < room && start + length <= to) {
-        found.push({ start, dayIndex, order: found.length })
+        found.push({ start, dayIndex, order: keptOn[dayIndex].length + found.length })
         start = roundUp(start + length + REST)
       }
     }
@@ -142,9 +151,10 @@ export function buildWeek({ classes, settings, busy, hours, now = new Date() }) 
   // Fill each day's first opening before adding second ones, so studying is spread out.
   slots.sort((a, b) => a.order - b.order || a.dayIndex - b.dayIndex)
 
-  const wanted = classes.map((course) =>
-    Math.max(1, Math.round((weeklyHours(course, now) * 60) / settings.sessionMinutes)),
-  )
+  const wanted = classes.map((course) => {
+    const total = Math.max(1, Math.round((weeklyHours(course, now) * 60) / settings.sessionMinutes))
+    return Math.max(0, total - kept.filter(({ classId }) => classId === course.id).length)
+  })
   const left = shareSessions(wanted, slots.length)
   const target = [...left]
   const examIn = classes.map((course) => daysToExam(course, now))
@@ -160,7 +170,9 @@ export function buildWeek({ classes, settings, busy, hours, now = new Date() }) 
     let pick = -1
     let best = -Infinity
     classes.forEach((course, i) => {
-      const count = today.filter((session) => session.classId === course.id).length
+      const count = [...today, ...keptOn[dayIndex]].filter(
+        (session) => session.classId === course.id,
+      ).length
       if (left[i] === 0 || count >= MAX_PER_CLASS_PER_DAY) return
       const beforeExam = examIn[i] !== null && examIn[i] < 7 && dayIndex < examIn[i]
       const score = left[i] / target[i] + urgency[i] - count + (beforeExam ? 0.5 : 0)
@@ -173,11 +185,21 @@ export function buildWeek({ classes, settings, busy, hours, now = new Date() }) 
     left[pick] -= 1
     sessions.push({ classId: classes[pick].id, start, end: start + length, dayIndex })
   }
+  const usedIds = new Set(kept.map(({ id }) => id))
+  let number = 0
+  const nextId = () => {
+    do number += 1
+    while (usedIds.has(`session-${number}`))
+    return `session-${number}`
+  }
   sessions.sort((a, b) => a.start - b.start)
 
   return {
     start: days[0].day.getTime(),
-    sessions: sessions.map(({ classId, start, end }, i) => ({ id: `session-${i + 1}`, classId, start, end })),
+    sessions: [
+      ...kept,
+      ...sessions.map(({ classId, start, end }) => ({ id: nextId(), classId, start, end })),
+    ].sort((a, b) => a.start - b.start),
     runs,
     runsWanted: settings.runs,
     hoursWanted: sum(classes.map((course) => weeklyHours(course, now))),
@@ -189,7 +211,8 @@ const overlaps = ([start, end], [from, to]) => start < to && end > from
 // Moves only the sessions and runs that now clash with the calendar, to the closest opening.
 // Returns the new week and what moved. "to" is null when there was no other opening.
 export function adjustWeek({ week, settings, busy, hours, now = new Date() }) {
-  const clashes = ({ start, end }) =>
+  const clashes = ({ start, end, done }) =>
+    !done &&
     start > now.getTime() && busy.some((event) => overlaps([start, end], event))
   const asItem = ([start, end]) => ({ start, end, isRun: true })
   const everything = [...week.sessions, ...week.runs.map(asItem)].sort((a, b) => a.start - b.start)
@@ -226,6 +249,11 @@ export function adjustWeek({ week, settings, busy, hours, now = new Date() }) {
     })
     const distance = (start) => Math.abs(start - item.start)
     const best = options.reduce((a, b) => (a === null || distance(b) < distance(a) ? b : a), null)
+    // Never delete work the student has started, even if there's nowhere else to put it.
+    if (best === null && isStarted(item)) {
+      kept.push(item)
+      continue
+    }
     if (best !== null) kept.push({ ...item, start: best, end: best + length })
     moved.push({ classId: item.classId ?? null, from: item.start, to: best })
   }
