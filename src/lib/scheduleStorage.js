@@ -1,8 +1,9 @@
 import { CONFIDENCES, DIFFICULTIES } from './classes.js'
+import { isZone } from './timeZone.js'
 import { DEFAULT_SETTINGS, RUN_LENGTHS, SESSION_LENGTHS } from './weekPlan.js'
 
 const KEY = 'study-planner:schedule'
-export const EMPTY_SCHEDULE = { version: 1, classes: [], settings: DEFAULT_SETTINGS, week: null, changed: false }
+export const EMPTY_SCHEDULE = { version: 1, classes: [], settings: DEFAULT_SETTINGS, week: null, changed: false, notices: [] }
 
 const isText = (value) => typeof value === 'string'
 const isRange = ({ start, end }) => Number.isFinite(start) && Number.isFinite(end) && end > start
@@ -19,6 +20,7 @@ const isClass = (course) =>
 const isSettings = (settings) =>
   SESSION_LENGTHS.includes(settings?.sessionMinutes) &&
   RUN_LENGTHS.includes(settings.runMinutes) &&
+  (settings.timeZone == null || isZone(settings.timeZone)) &&
   Number.isInteger(settings.runs) &&
   Array.isArray(settings.dayLimits) &&
   settings.dayLimits.length === 7 &&
@@ -33,6 +35,15 @@ const isWeek = (week) =>
     Array.isArray(week.runs) &&
     week.runs.every((run) => Array.isArray(run) && isRange({ start: run[0], end: run[1] })))
 
+const isNotices = (notices = []) =>
+  Array.isArray(notices) &&
+  notices.every(
+    (notice) =>
+      (notice?.classId === null || isText(notice?.classId)) &&
+      Number.isFinite(notice.from) &&
+      (notice.to === null || Number.isFinite(notice.to)),
+  )
+
 export function loadSchedule() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY))
@@ -41,7 +52,8 @@ export function loadSchedule() {
       Array.isArray(saved.classes) &&
       saved.classes.every(isClass) &&
       isSettings(saved.settings) &&
-      isWeek(saved.week)
+      isWeek(saved.week) &&
+      isNotices(saved.notices)
     return valid ? saved : EMPTY_SCHEDULE
   } catch {
     return EMPTY_SCHEDULE

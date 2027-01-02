@@ -33,7 +33,7 @@ describe('Find a time', () => {
   it('needs a calendar first', async () => {
     const user = await openFinder()
     await user.click(button('Find open times'))
-    expect(screen.getByText('Choose your calendar file first.')).toBeVisible()
+    expect(screen.getByText('Connect a calendar or choose a file first.')).toBeVisible()
   })
 
   it('explains a file it cannot read', async () => {

@@ -71,7 +71,7 @@ function CompleteMessage({ tasks }) {
   )
 }
 
-export default function PlanScreen({ plan, onChange, onNewPlan, onFindTime, onDelete }) {
+export default function PlanScreen({ plan, timeZone, onChange, onNewPlan, onFindTime, onDelete }) {
   const [selectedId, setSelectedId] = useState(() => (nextTask(plan) ?? tasksOf(plan)[0]).id)
   const [draft, setDraft] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -176,7 +176,7 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onFindTime, onDe
       <p className="text-muted mt-1">
         {doneCount(plan)} of {tasks.length} done, {session.minutes} min
       </p>
-      {start && !complete && <p className="mt-1">Planned for {formatWhen(start)}</p>}
+      {start && !complete && <p className="mt-1">Planned for {formatWhen(start, timeZone)}</p>}
       {!complete && <TimeNote session={session} />}
       {!complete && (
         <button
@@ -247,6 +247,7 @@ export default function PlanScreen({ plan, onChange, onNewPlan, onFindTime, onDe
       {dialog === 'calendar' && (
         <CalendarDialog
           plan={plan}
+          timeZone={timeZone}
           onSchedule={(time, eventId) => {
             onChange(scheduleSession(plan, time, eventId))
             setDialog(null)

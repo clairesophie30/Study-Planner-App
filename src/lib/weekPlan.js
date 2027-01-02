@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS = {
   dayLimits: ['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 0],
   runs: 0,
   runMinutes: 60,
+  // null follows the computer's clock.
+  timeZone: null,
 }
 
 const roundUp = (ms) => Math.ceil(ms / ROUND_TO) * ROUND_TO
@@ -179,6 +181,63 @@ export function buildWeek({ classes, settings, busy, hours, now = new Date() }) 
     runs,
     runsWanted: settings.runs,
     hoursWanted: sum(classes.map((course) => weeklyHours(course, now))),
+  }
+}
+
+const overlaps = ([start, end], [from, to]) => start < to && end > from
+
+// Moves only the sessions and runs that now clash with the calendar, to the closest opening.
+// Returns the new week and what moved. "to" is null when there was no other opening.
+export function adjustWeek({ week, settings, busy, hours, now = new Date() }) {
+  const clashes = ({ start, end }) =>
+    start > now.getTime() && busy.some((event) => overlaps([start, end], event))
+  const asItem = ([start, end]) => ({ start, end, isRun: true })
+  const everything = [...week.sessions, ...week.runs.map(asItem)].sort((a, b) => a.start - b.start)
+  const moving = everything.filter(clashes)
+  if (moving.length === 0) return { week, moved: [] }
+
+  const gap = hours.gap * MINUTE
+  const kept = everything.filter((item) => !clashes(item))
+  const days = nextDays(new Date(week.start), hours)
+  const moved = []
+
+  for (const item of moving) {
+    const length = item.end - item.start
+    const planned = kept.map(({ start, end }) => [start, end])
+    const isPlanned = new Set(planned)
+    const taken = [...busy, ...planned].sort((a, b) => a[0] - b[0])
+    const restAfter = (event) =>
+      !isPlanned.has(event) && event[1] - event[0] >= LONG_EVENT ? Math.max(gap, LONG_EVENT_REST) : gap
+
+    const options = days.flatMap(({ day, open, close }) => {
+      const limit = limitFor(day, settings, busy)
+      const today = kept.filter(({ start }) => new Date(start).toDateString() === day.toDateString())
+      const studied = sum(today.filter((other) => !other.isRun).map(({ start, end }) => end - start))
+      const sameClass = today.filter(({ classId }) => classId && classId === item.classId).length
+      const allowed = item.isRun
+        ? limit > 0 && !today.some((other) => other.isRun)
+        : studied + length <= limit * HOUR && sameClass < MAX_PER_CLASS_PER_DAY
+      if (!allowed) return []
+      const starts = []
+      for (const [from, to] of openStretches(taken, Math.max(open, now.getTime()), close, gap, restAfter)) {
+        for (let start = roundUp(from); start + length <= to; start += ROUND_TO) starts.push(start)
+      }
+      return starts
+    })
+    const distance = (start) => Math.abs(start - item.start)
+    const best = options.reduce((a, b) => (a === null || distance(b) < distance(a) ? b : a), null)
+    if (best !== null) kept.push({ ...item, start: best, end: best + length })
+    moved.push({ classId: item.classId ?? null, from: item.start, to: best })
+  }
+
+  kept.sort((a, b) => a.start - b.start)
+  return {
+    week: {
+      ...week,
+      sessions: kept.filter((item) => !item.isRun),
+      runs: kept.filter((item) => item.isRun).map(({ start, end }) => [start, end]),
+    },
+    moved,
   }
 }
 

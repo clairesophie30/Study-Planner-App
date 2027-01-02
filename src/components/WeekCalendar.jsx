@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { placeOnDay, visibleHours, weekDays } from '../lib/calendarBlocks.js'
+import { wallNow } from '../lib/timeZone.js'
 import { useIsWide } from '../lib/useIsWide.js'
 
 const WIDE_HOUR = 48
@@ -103,20 +104,21 @@ function Hours({ first, last, hourHeight }) {
 }
 
 // Shows a whole week when there's room, and one day at a time on a phone.
+// Dates and blocks are in wall time for the given time zone.
 // A block is { id, label, kind, color, start, end }, where kind is optional. Blocks with a target can be clicked.
-export default function WeekCalendar({ start, blocks, dayNote, emptyNote, onSelect }) {
+export default function WeekCalendar({ start, blocks, timeZone, dayNote, emptyNote, onSelect }) {
   const wide = useIsWide()
   const days = weekDays(start)
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState(() => wallNow(timeZone))
   const [picked, setPicked] = useState(() => {
-    const today = days.findIndex((day) => day.toDateString() === new Date().toDateString())
+    const today = days.findIndex((day) => day.toDateString() === now.toDateString())
     return Math.max(today, 0)
   })
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000)
+    const timer = setInterval(() => setNow(wallNow(timeZone)), 60_000)
     return () => clearInterval(timer)
-  }, [])
+  }, [timeZone])
 
   const isToday = (day) => day.toDateString() === now.toDateString()
   const { first, last } = visibleHours(blocks, days)

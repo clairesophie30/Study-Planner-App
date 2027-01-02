@@ -1,3 +1,4 @@
+import { US_ZONES, computerZone } from '../lib/timeZone.js'
 import { RUN_LENGTHS, SESSION_LENGTHS } from '../lib/weekPlan.js'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -31,10 +32,46 @@ const LIMITS = [
   ...[1, 2, 3, 4, 5, 6].map((hours) => [hours, `${hours} ${hours === 1 ? 'hour' : 'hours'}`]),
 ]
 
+const plainName = (zone) => zone.replaceAll('_', ' ')
+const otherZones = () => {
+  const common = new Set(US_ZONES.map(([zone]) => zone))
+  return Intl.supportedValuesOf('timeZone').filter((zone) => !common.has(zone))
+}
+
 export default function ScheduleSettings({ settings, onChange }) {
   const update = (field, value) => onChange({ ...settings, [field]: value })
   return (
     <>
+      <div>
+        <label htmlFor="time-zone" className="font-medium">
+          Time zone
+        </label>
+        <select
+          id="time-zone"
+          value={settings.timeZone ?? ''}
+          onChange={(event) => update('timeZone', event.target.value || null)}
+          className={selectClass}
+        >
+          <option value="">Same as this computer ({plainName(computerZone())})</option>
+          <optgroup label="United States">
+            {US_ZONES.map(([zone, name]) => (
+              <option key={zone} value={zone}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Everywhere else">
+            {otherZones().map((zone) => (
+              <option key={zone} value={zone}>
+                {plainName(zone)}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+        <p className="text-muted mt-1 text-sm">
+          Choose where you’ll be that week. Your study hours and schedule will use its clock.
+        </p>
+      </div>
       <fieldset>
         <legend className="font-heading text-xl">Most study time each day</legend>
         <p className="text-muted mt-1 text-sm">

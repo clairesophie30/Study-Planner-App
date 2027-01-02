@@ -131,25 +131,56 @@ async function readTexts(file) {
   return Object.values(files).map((data) => new TextDecoder().decode(data))
 }
 
+function readTextsInto(ICAL, texts, now, classes) {
+  const from = now.getTime()
+  const until = from + WEEKS_AHEAD * 7 * 86_400_000
+  const events = texts.flatMap((text) => readEvents(ICAL, text, from, until, classes))
+  return {
+    busy: mergeTimes(events.map(({ start, end }) => [start, end])),
+    classTimes: events
+      .filter(({ classId }) => classId)
+      .map(({ start, end, classId }) => [start, end, classId]),
+    until,
+  }
+}
+
 export async function readCalendar(file, now = new Date(), classes = []) {
   if (file.size > MAX_FILE_BYTES) {
     throw new Error('That file is over 10 MB. Export only your class calendar and try again.')
   }
-  const from = now.getTime()
-  const until = from + WEEKS_AHEAD * 7 * 86_400_000
   const { default: ICAL } = await import('ical.js')
   try {
     const texts = await readTexts(file)
     if (texts.length === 0) throw new Error(NOT_A_CALENDAR)
-    const events = texts.flatMap((text) => readEvents(ICAL, text, from, until, classes))
-    return {
-      busy: mergeTimes(events.map(({ start, end }) => [start, end])),
-      classTimes: events
-        .filter(({ classId }) => classId)
-        .map(({ start, end, classId }) => [start, end, classId]),
-      until,
-    }
+    return readTextsInto(ICAL, texts, now, classes)
   } catch (error) {
     throw new Error(NOT_A_CALENDAR, { cause: error })
+  }
+}
+
+const OFFLINE = 'Couldn’t check your calendar. Check your connection and try again.'
+
+// Reads a private Google Calendar link through this app's server.
+export async function readCalendarLink(url, { classes = [], now = new Date(), signal } = {}) {
+  let response
+  let body
+  try {
+    response = await fetch('/api/calendar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal,
+    })
+    body = await response.json()
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new Error(OFFLINE, { cause: error })
+  }
+  if (!response.ok) throw new Error(body.error ?? OFFLINE)
+  const { default: ICAL } = await import('ical.js')
+  try {
+    return readTextsInto(ICAL, [body.calendar], now, classes)
+  } catch (error) {
+    throw new Error('Google sent something this app can’t read. Try again later.', { cause: error })
   }
 }

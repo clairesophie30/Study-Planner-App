@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import Header from './components/Header.jsx'
+import { loadCalendar, removeCalendar, saveCalendar } from './lib/calendarStorage.js'
 import { scheduleSession } from './lib/plan.js'
 import { loadSchedule, saveSchedule } from './lib/scheduleStorage.js'
 import { loadPlan, savePlan } from './lib/storage.js'
 import FindTimeScreen from './screens/FindTimeScreen.jsx'
+import { rangesToWall, wallNow, weekFromWall, weekToWall, fromWall } from './lib/timeZone.js'
+import { useLiveCalendar } from './lib/useLiveCalendar.js'
+import { adjustWeek } from './lib/weekPlan.js'
 import HomeScreen from './screens/HomeScreen.jsx'
 import NewPlanScreen from './screens/NewPlanScreen.jsx'
 import PlanScreen from './screens/PlanScreen.jsx'
@@ -25,6 +29,7 @@ export default function App() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [plan, setPlan] = useState(loadPlan)
   const [schedule, setSchedule] = useState(loadSchedule)
+  const [calendar, setCalendar] = useState(() => loadCalendar())
   const [saved, setSaved] = useState(true)
   const [askReplace, setAskReplace] = useState(false)
 
@@ -42,6 +47,38 @@ export default function App() {
     setSchedule(next)
     setSaved(saveSchedule(next))
   }
+
+  function changeCalendar(next) {
+    setCalendar(next)
+    if (next) setSaved(saveCalendar(next))
+    else removeCalendar()
+  }
+
+  // A linked calendar was just checked. Move any study session that now clashes with it.
+  function applyCalendar(fresh) {
+    const next = { ...calendar, ...fresh }
+    changeCalendar(next)
+    if (!schedule.week) return
+    const { timeZone } = schedule.settings
+    const { week, moved } = adjustWeek({
+      week: weekToWall(schedule.week, timeZone),
+      settings: schedule.settings,
+      busy: rangesToWall(next.busy, timeZone),
+      hours: next.hours,
+      now: wallNow(timeZone),
+    })
+    if (moved.length === 0) return
+    const real = (ms) => (ms === null ? null : fromWall(ms, timeZone).getTime())
+    changeSchedule({
+      ...schedule,
+      week: weekFromWall(week, timeZone),
+      notices: [
+        ...(schedule.notices ?? []),
+        ...moved.map(({ classId, from, to }) => ({ classId, from: real(from), to: real(to) })),
+      ],
+    })
+  }
+  const live = useLiveCalendar(calendar?.link, schedule.classes, applyCalendar)
 
   function startNew() {
     setAskReplace(false)
@@ -86,6 +123,7 @@ export default function App() {
         {screen === 'plan' && (
           <PlanScreen
             plan={plan}
+            timeZone={schedule.settings.timeZone}
             onChange={changePlan}
             onNewPlan={createPlan}
             onFindTime={() => go('find-time')}
@@ -97,12 +135,21 @@ export default function App() {
           />
         )}
         {screen === 'schedule' && (
-          <ScheduleScreen schedule={schedule} onChange={changeSchedule} />
+          <ScheduleScreen
+            schedule={schedule}
+            calendar={calendar}
+            live={live}
+            onCalendar={changeCalendar}
+            onChange={changeSchedule}
+          />
         )}
         {screen === 'find-time' && (
           <FindTimeScreen
             plan={plan}
             classes={schedule.classes}
+            calendar={calendar}
+            onCalendar={changeCalendar}
+            timeZone={schedule.settings.timeZone}
             onBack={() => go('plan')}
             onChoose={(start) => {
               const eventId = plan.sessions[0].eventId ?? crypto.randomUUID()

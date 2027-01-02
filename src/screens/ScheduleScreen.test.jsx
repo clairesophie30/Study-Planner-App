@@ -52,7 +52,7 @@ describe('My study schedule', () => {
     await user.click(button('Build my schedule'))
     expect(screen.getByRole('heading', { name: 'Plan around your week' })).toHaveFocus()
     await user.click(button('Build my schedule'))
-    expect(screen.getByText('Choose your calendar file first.')).toBeVisible()
+    expect(screen.getByText('Connect a calendar or choose a file first.')).toBeVisible()
   })
 
   it('builds a week, keeps it after a refresh, and shows the next session on Home', async () => {
@@ -105,5 +105,100 @@ describe('My study schedule', () => {
     localStorage.setItem(KEY, '{"version":1,"classes":[{"id":1}]}')
     await open()
     expect(screen.getByRole('heading', { name: 'My classes' })).toBeVisible()
+  })
+
+  it('plans in another time zone and remembers it', async () => {
+    const { user } = await open()
+    await addClass(user, 'Physics')
+    await user.click(button('Calendar, limits, and runs'))
+    await user.selectOptions(screen.getByLabelText('Time zone'), 'Pacific/Kiritimati')
+    await user.click(button('Build my schedule'))
+    expect(screen.getByText(/^Times are in Line Islands Time/)).toBeVisible()
+    expect(stored().settings.timeZone).toBe('Pacific/Kiritimati')
+    const hours = stored().week.sessions.map(({ start }) =>
+      Number(new Date(start).toLocaleString('en-US', { timeZone: 'Pacific/Kiritimati', hour: 'numeric', hourCycle: 'h23' })),
+    )
+    expect(hours.length).toBeGreaterThan(0)
+    expect(hours.every((hour) => hour >= 9 && hour < 21)).toBe(true)
+  })
+
+  it('still opens schedules saved before time zones were added', async () => {
+    const { user, unmount } = await open()
+    await addClass(user, 'Physics')
+    unmount()
+    const old = stored()
+    delete old.settings.timeZone
+    localStorage.setItem(KEY, JSON.stringify(old))
+    render(<App />)
+    await user.click(button(/^My study schedule/))
+    await user.click(button('Build my schedule'))
+    expect(screen.getByRole('heading', { name: /^Today/ })).toBeVisible()
+  })
+
+  describe('with a live calendar', () => {
+    const LINK = 'https://calendar.google.com/calendar/ical/me/private-abc/basic.ics'
+    const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '')
+    const calendarText = (times = []) =>
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        ...times.flatMap(([start, end], i) => [
+          'BEGIN:VEVENT', `UID:${i}`, 'SUMMARY:Private thing', `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`, 'END:VEVENT',
+        ]),
+        'END:VCALENDAR',
+      ].join('\r\n')
+    const replyWith = (calendar) => async () => ({ ok: true, json: async () => ({ calendar }) })
+
+    afterEach(() => vi.unstubAllGlobals())
+
+    async function connect() {
+      vi.stubGlobal('fetch', vi.fn(replyWith(calendarText())))
+      const { user, ...view } = await open({ calendar: false })
+      await addClass(user, 'Physics')
+      await user.click(button('Build my schedule'))
+      await user.type(screen.getByLabelText('Secret address in iCal format'), LINK)
+      await user.click(button('Connect'))
+      expect(await screen.findByText(/^Connected/)).toBeVisible()
+      await user.click(button('Build my schedule'))
+      expect(await screen.findByText(/^Calendar checked at/)).toBeVisible()
+      return { user, ...view }
+    }
+
+    it('moves a session that clashes and says so', async () => {
+      const { user } = await connect()
+      const target = stored().week.sessions.at(-1)
+      fetch.mockImplementation(replyWith(calendarText([[target.start, target.end]])))
+      await user.click(button('Check now'))
+      expect(await screen.findByText(/^Physics moved from/)).toBeVisible()
+      expect(stored().week.sessions.some(({ start }) => start === target.start)).toBe(false)
+      expect(JSON.stringify({ ...localStorage })).not.toContain('Private thing')
+      await user.click(button('Got it'))
+      expect(screen.queryByText(/^Physics moved from/)).toBeNull()
+    })
+
+    it('checks again when the app opens, and keeps the schedule if that fails', async () => {
+      const { user, unmount } = await connect()
+      const { week } = stored()
+      unmount()
+      fetch.mockClear()
+      fetch.mockRejectedValue(new TypeError('offline'))
+      render(<App />)
+      expect(JSON.parse(fetch.mock.calls[0][1].body).url).toBe(LINK)
+      await user.click(button(/^My study schedule/))
+      expect(await screen.findByText(/Couldn’t check your calendar.*last saved schedule/)).toBeVisible()
+      expect(stored().week).toEqual(week)
+    })
+
+    it('shows why a link was refused', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({ error: 'Google says no.' }) })))
+      const { user } = await open({ calendar: false })
+      await addClass(user, 'Physics')
+      await user.click(button('Build my schedule'))
+      await user.click(button('Connect'))
+      expect(screen.getByText('Paste your calendar link first.')).toBeVisible()
+      await user.type(screen.getByLabelText('Secret address in iCal format'), LINK)
+      await user.click(button('Connect'))
+      expect(await screen.findByText('Google says no.')).toBeVisible()
+    })
   })
 })
