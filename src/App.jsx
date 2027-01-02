@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react'
-import ConfirmDialog from './components/ConfirmDialog.jsx'
 import Header from './components/Header.jsx'
 import { loadCalendar, removeCalendar, saveCalendar } from './lib/calendarStorage.js'
 import { scheduleSession } from './lib/plan.js'
 import { loadSchedule, saveSchedule } from './lib/scheduleStorage.js'
 import { replaceSession } from './lib/sessions.js'
-import { loadPlan, savePlan } from './lib/storage.js'
+import { loadPlans, savePlans } from './lib/storage.js'
 import FindTimeScreen from './screens/FindTimeScreen.jsx'
 import { rangesToWall, wallNow, weekFromWall, weekToWall, fromWall } from './lib/timeZone.js'
 import { useLiveCalendar } from './lib/useLiveCalendar.js'
@@ -30,24 +29,27 @@ const WIDTHS = {
 export default function App() {
   const [screen, setScreen] = useState('home')
   const [form, setForm] = useState(EMPTY_FORM)
-  const [plan, setPlan] = useState(loadPlan)
+  const [plans, setPlans] = useState(loadPlans)
+  const [openPlanId, setOpenPlanId] = useState(null)
   const [schedule, setSchedule] = useState(loadSchedule)
   // The newest schedule, for work that finishes later, such as an AI plan.
   const latestSchedule = useRef(schedule)
   const [openId, setOpenId] = useState(null)
   const [calendar, setCalendar] = useState(() => loadCalendar())
   const [saved, setSaved] = useState(true)
-  const [askReplace, setAskReplace] = useState(false)
 
   function go(next) {
     setScreen(next)
     window.scrollTo(0, 0)
   }
 
-  function changePlan(next) {
-    setPlan(next)
-    setSaved(savePlan(next))
+  function changePlans(next) {
+    setPlans(next)
+    setSaved(savePlans(next))
   }
+
+  const changePlan = (next) =>
+    changePlans(plans.map((entry) => (entry.id === openPlanId ? { ...entry, plan: next } : entry)))
 
   function changeSchedule(next) {
     latestSchedule.current = next
@@ -88,7 +90,6 @@ export default function App() {
   const live = useLiveCalendar(calendar?.link, schedule.classes, applyCalendar)
 
   function startNew() {
-    setAskReplace(false)
     setForm(EMPTY_FORM)
     go('new-plan')
   }
@@ -96,7 +97,7 @@ export default function App() {
   const openSession = schedule.week?.sessions.find(({ id }) => id === openId)
   const openCourse = schedule.classes.find(({ id }) => id === openSession?.classId)
 
-  const createPlan = () => (plan ? setAskReplace(true) : go('new-plan'))
+  const plan = plans.find(({ id }) => id === openPlanId)?.plan
 
   return (
     <>
@@ -113,10 +114,13 @@ export default function App() {
         )}
         {screen === 'home' && (
           <HomeScreen
-            plan={plan}
+            plans={plans}
             schedule={schedule}
-            onCreate={createPlan}
-            onContinue={() => go('plan')}
+            onCreate={startNew}
+            onOpen={(id) => {
+              setOpenPlanId(id)
+              go('plan')
+            }}
             onSchedule={() => go('schedule')}
           />
         )}
@@ -125,21 +129,23 @@ export default function App() {
             form={form}
             onChange={setForm}
             onPlan={(next) => {
-              changePlan(next)
+              const id = crypto.randomUUID()
+              changePlans([...plans, { id, plan: next }])
+              setOpenPlanId(id)
               go('plan')
             }}
           />
         )}
-        {screen === 'plan' && (
+        {screen === 'plan' && plan && (
           <PlanScreen
+            key={openPlanId}
             plan={plan}
             timeZone={schedule.settings.timeZone}
             onChange={changePlan}
-            onNewPlan={createPlan}
+            onNewPlan={startNew}
             onFindTime={() => go('find-time')}
             onDelete={() => {
-              changePlan(null)
-              setForm(EMPTY_FORM)
+              changePlans(plans.filter(({ id }) => id !== openPlanId))
               go('home')
             }}
           />
@@ -169,7 +175,7 @@ export default function App() {
             }
           />
         )}
-        {screen === 'find-time' && (
+        {screen === 'find-time' && plan && (
           <FindTimeScreen
             plan={plan}
             classes={schedule.classes}
@@ -185,18 +191,6 @@ export default function App() {
           />
         )}
       </main>
-
-      {askReplace && (
-        <ConfirmDialog
-          title="Replace your current plan?"
-          confirmLabel="Start a new plan"
-          onConfirm={startNew}
-          onCancel={() => setAskReplace(false)}
-        >
-          Your {plan.subject} plan stays until the new one is ready. Then its tasks and summaries
-          are deleted.
-        </ConfirmDialog>
-      )}
     </>
   )
 }

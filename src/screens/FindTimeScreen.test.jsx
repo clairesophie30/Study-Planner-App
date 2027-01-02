@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App.jsx'
 import { createSamplePlan } from '../lib/generatePlan.js'
-import { savePlan } from '../lib/storage.js'
+import { savePlans } from '../lib/storage.js'
 
 const button = (name) => screen.getByRole('button', { name })
 const stamp = (date) => date.toISOString().replace(/[-:]|\.\d{3}/g, '')
@@ -22,9 +22,9 @@ function classFile() {
 
 async function openFinder() {
   const user = userEvent.setup()
-  savePlan(createSamplePlan({ subject: 'Biology', goal: 'Pass', minutes: 60 }))
+  savePlans([{ id: 'one', plan: createSamplePlan({ subject: 'Biology', goal: 'Pass', minutes: 60 }) }])
   render(<App />)
-  await user.click(button('Continue plan'))
+  await user.click(button(/Continue plan$/))
   await user.click(button('Find a time'))
   return user
 }

@@ -1,6 +1,7 @@
 import { SIZES } from '../../functions/shared/rules.js'
 
-const KEY = 'study-planner:plan'
+const KEY = 'study-planner:plans'
+const OLD_KEY = 'study-planner:plan'
 
 const isText = (value) => typeof value === 'string'
 const isMinutes = (value) => Number.isInteger(value) && value > 0
@@ -46,21 +47,31 @@ export function isPlan(plan) {
   )
 }
 
-// Returns null if nothing is saved, storage is blocked, or the saved plan is damaged.
-export function loadPlan() {
+function read(key) {
   try {
-    const plan = JSON.parse(localStorage.getItem(KEY))
-    return isPlan(plan) ? plan : null
+    return JSON.parse(localStorage.getItem(key))
   } catch {
     return null
   }
 }
 
+// Returns every saved plan as { id, plan }. A damaged plan is skipped without losing the others.
+export function loadPlans() {
+  const saved = read(KEY)
+  if (Array.isArray(saved?.plans)) {
+    return saved.plans.filter((entry) => isText(entry?.id) && isPlan(entry.plan))
+  }
+  // Earlier versions saved a single plan.
+  const plan = read(OLD_KEY)
+  return isPlan(plan) ? [{ id: 'first', plan }] : []
+}
+
 // Returns false if the browser refuses to save.
-export function savePlan(plan) {
+export function savePlans(plans) {
   try {
-    if (plan) localStorage.setItem(KEY, JSON.stringify(plan))
+    if (plans.length > 0) localStorage.setItem(KEY, JSON.stringify({ version: 1, plans }))
     else localStorage.removeItem(KEY)
+    localStorage.removeItem(OLD_KEY)
     return true
   } catch {
     return false

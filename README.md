@@ -53,7 +53,8 @@ Demo mode is the default. The live site is built with `VITE_AI_MODE=live`, which
 - You can edit, add, move, or delete unfinished tasks. Exact minutes stay fixed, and the other tasks share the time that’s left.
 - Unchecking a task reopens it and the tasks after it, but keeps every summary.
 - You can add the session to Google, Apple, or Outlook Calendar. Later edits to the plan don’t change the event.
-- The plan is saved in the browser’s local storage, so it stays on one device until accounts arrive in Version 3.
+- You can have as many plans as you want. Home lists them, with finished ones at the bottom.
+- Plans are saved in the browser’s local storage, so they stay on one device until accounts arrive in Version 3.
 
 ## Finding time around classes
 
@@ -86,7 +87,7 @@ Browsers can’t read these links directly, so a Cloud Function fetches them. It
 
 The OpenAI key is stored in Google Secret Manager, and only the Cloud Function reads it. It is never in the React code or this repository. `.gitignore` also excludes common key files.
 
-Live AI is limited to 5 requests per visitor and 50 in total each day. Visitors are counted with a scrambled ID that changes daily, so IP addresses aren’t saved in the database.
+Live AI is limited to 10 requests per visitor and 50 in total each day. Visitors are counted with a scrambled ID that changes daily, so IP addresses aren’t saved in the database.
 
 ## Roadmap
 

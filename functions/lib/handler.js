@@ -1,7 +1,8 @@
 import { checkRequest } from '../shared/rules.js'
+import { VISITOR_DAILY_LIMIT } from './limits.js'
 
 const LIMIT_MESSAGES = {
-  visitor: 'You’ve used all 5 AI plans for today. Try again tomorrow, or use a sample plan.',
+  visitor: `You’ve used all ${VISITOR_DAILY_LIMIT} AI plans for today. Try again tomorrow, or use a sample plan.`,
   total: 'The app has used all its AI plans for today. Try again tomorrow, or use a sample plan.',
 }
 
