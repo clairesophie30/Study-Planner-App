@@ -3,7 +3,7 @@ import { doneCount, nextTask, startOf, tasksOf } from '../lib/plan.js'
 
 const UPCOMING = ['Past sessions', 'Settings']
 
-function PlanCard({ plan, onContinue }) {
+function PlanCard({ plan, timeZone, onContinue }) {
   const total = tasksOf(plan).length
   const done = doneCount(plan)
   const next = nextTask(plan)
@@ -20,7 +20,7 @@ function PlanCard({ plan, onContinue }) {
         <div className="bg-forest h-full" style={{ width: `${(done / total) * 100}%` }} />
       </div>
       <p className="text-muted break-words">{next ? `Next: ${next.title}` : 'Plan complete'}</p>
-      {start && next && <p className="mt-1">Planned for {formatWhen(start)}</p>}
+      {start && next && <p className="mt-1">Planned for {formatWhen(start, timeZone)}</p>}
       <button
         type="button"
         onClick={onContinue}
@@ -32,11 +32,12 @@ function PlanCard({ plan, onContinue }) {
   )
 }
 
-function nextSession({ classes, week }) {
+function nextSession({ classes, settings, week, notices = [] }) {
+  if (notices.length > 0) return 'Your calendar changed. See what moved'
   const now = Date.now()
   for (const { classId, start, end } of week?.sessions ?? []) {
     const course = classes.find((item) => item.id === classId)
-    if (course && end > now) return `Next: ${course.name}, ${formatWhen(new Date(start))}`
+    if (course && end > now) return `Next: ${course.name}, ${formatWhen(new Date(start), settings.timeZone)}`
   }
   return 'Fit every class around your week'
 }
@@ -47,7 +48,7 @@ export default function HomeScreen({ plan, schedule, onCreate, onContinue, onSch
       <h1 className="font-heading text-4xl">{plan ? 'Welcome back' : 'Ready to study?'}</h1>
       {plan ? (
         <div className="mt-6">
-          <PlanCard plan={plan} onContinue={onContinue} />
+          <PlanCard plan={plan} timeZone={schedule.settings.timeZone} onContinue={onContinue} />
         </div>
       ) : (
         <p className="text-muted mt-3 mb-8 text-lg">

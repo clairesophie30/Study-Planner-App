@@ -59,12 +59,18 @@ Demo mode is the default. The live site is built with `VITE_AI_MODE=live`, which
 
 - Choose an .ics file from Google, Outlook, or Apple Calendar, or the .zip that Google exports.
 - The app looks for openings in the next 7 days, within your study hours and with a gap around each event. It handles repeating events, canceled days, and time zones.
-- The file is read in the browser and never uploaded. Only times are saved, not event names or places, and you can remove them at any time.
+- A file is read in the browser and never uploaded. Only times are saved, not event names or places, and you can remove them at any time.
+
+## Live Google Calendar
+
+Instead of a file, you can paste your calendar’s secret iCal address from Google Calendar. The app then checks for changes when you open it, when you come back to the tab, and every 15 minutes. Study sessions that clash with a new event move to the closest opening, and the app lists what moved.
+
+Browsers can’t read these links directly, so a Cloud Function fetches them. It accepts only Google Calendar links, and it never saves or logs the link or the calendar. The link is saved only in your browser. Treat it like a password.
 
 ## Building a weekly schedule
 
 1. Add each class with its credits, difficulty, your confidence, and the next exam. The app suggests 2 hours a week per credit, including homework, then adds or removes 25% for each of those. You can set your own hours.
-2. Choose daily limits, a day off, and how many runs you want. By default, busier days get less study time.
+2. Choose your time zone, daily limits, a day off, and how many runs you want. By default, busier days get less study time.
 3. The app places runs first, then study sessions. It waits at least an hour after events of 2 hours or longer, and plans at most 2 sessions per class in a day.
 4. If the hours don’t fit, every class is cut by about the same share. The day off stays free.
 5. The calendar shows the whole week on a computer and one day at a time on a phone. Events that match a class name are labeled, and everything else just says “Busy.”

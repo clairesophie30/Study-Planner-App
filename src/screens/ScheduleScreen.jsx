@@ -5,8 +5,8 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import ScheduleSettings from '../components/ScheduleSettings.jsx'
 import WeekCalendar from '../components/WeekCalendar.jsx'
 import { subtractTimes, weekDays } from '../lib/calendarBlocks.js'
-import { loadCalendar, removeCalendar, saveCalendar } from '../lib/calendarStorage.js'
 import { COLORS, MAX_CLASSES, daysToExam, weeklyHours } from '../lib/classes.js'
+import { rangesToWall, toWall, wallNow, weekFromWall, weekToWall, zoneNote } from '../lib/timeZone.js'
 import { buildWeek, hoursPlanned, weekIsOver } from '../lib/weekPlan.js'
 
 const BUSY_COLOR = '#c9c5b6'
@@ -17,11 +17,13 @@ const linkButton = 'text-forest rounded-md py-2 font-medium underline underline-
 
 const clock = (ms) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+const dayTime = (date) =>
+  date.toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })
 const shortDate = (date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 const hoursText = (hours) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`
 
-function describeClass(course) {
-  const days = daysToExam(course)
+function describeClass(course, now) {
+  const days = daysToExam(course, now)
   const parts = [`${course.credits} ${course.credits === 1 ? 'credit' : 'credits'}`, course.difficulty]
   const text = parts.join(', ')
   if (days === null) return `${text}. No exam date`
@@ -29,8 +31,8 @@ function describeClass(course) {
   return `${text}. Exam ${shortDate(new Date(`${course.examDate}T12:00`))}`
 }
 
-function ClassList({ classes, onAdd, onEdit, onBuild, onSettings }) {
-  const total = classes.reduce((sum, course) => sum + weeklyHours(course), 0)
+function ClassList({ classes, now, onAdd, onEdit, onBuild, onSettings }) {
+  const total = classes.reduce((sum, course) => sum + weeklyHours(course, now), 0)
   return (
     <>
       <p className="text-muted mt-2">
@@ -53,9 +55,9 @@ function ClassList({ classes, onAdd, onEdit, onBuild, onSettings }) {
               />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium break-words">{course.name}</span>{' '}
-                <span className="text-muted block text-sm">{describeClass(course)}</span>
+                <span className="text-muted block text-sm">{describeClass(course, now)}</span>
               </span>{' '}
-              <span className="text-forest shrink-0 font-medium">{weeklyHours(course)} h</span>
+              <span className="text-forest shrink-0 font-medium">{weeklyHours(course, now)} h</span>
             </button>
           </li>
         ))}
@@ -79,13 +81,18 @@ function ClassList({ classes, onAdd, onEdit, onBuild, onSettings }) {
   )
 }
 
-function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
-  const { classes, week, changed } = schedule
+// Everything here is in wall time for the schedule's time zone.
+function Week({ schedule, calendar, live, onDismiss, onClasses, onSettings, onBuild }) {
+  const { classes, changed } = schedule
+  const { timeZone } = schedule.settings
+  const week = weekToWall(schedule.week, timeZone)
+  const now = wallNow(timeZone)
+  const zone = zoneNote(timeZone)
   const names = new Map(classes.map((course, i) => [course.id, { name: course.name, color: COLORS[i] }]))
   const sessions = week.sessions.filter((session) => names.has(session.classId))
   const planned = hoursPlanned({ sessions })
   const start = new Date(week.start)
-  const today = new Date().toDateString()
+  const today = now.toDateString()
 
   const items = [
     ...sessions.map((session) => ({ ...session, ...names.get(session.classId) })),
@@ -96,14 +103,16 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
     items.filter((item) => new Date(item.start).toDateString() === date.toDateString())
   const days = allDays
     .map((date) => ({ date, items: itemsOn(date) }))
-    .filter(({ date }) => date.toDateString() === today || date > new Date())
+    .filter(({ date }) => date.toDateString() === today || date > now)
   const isOff = (date) => schedule.settings.dayLimits[date.getDay()] === 0
   const hoursOn = (date) =>
     hoursPlanned({ sessions: sessions.filter((s) => new Date(s.start).toDateString() === date.toDateString()) })
 
-  const classTimes = (calendar?.classTimes ?? []).filter(([, , id]) => names.has(id))
+  const classTimes = rangesToWall(calendar?.classTimes ?? [], timeZone).filter(([, , id]) =>
+    names.has(id),
+  )
   const blocks = [
-    ...subtractTimes(calendar?.busy ?? [], classTimes).map(([from, to]) => ({
+    ...subtractTimes(rangesToWall(calendar?.busy ?? [], timeZone), classTimes).map(([from, to]) => ({
       id: `busy-${from}`,
       label: 'Busy',
       color: BUSY_COLOR,
@@ -129,6 +138,13 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
       target: days.some(({ date }) => itemsOn(date).includes(item)) ? `item-${item.id}` : null,
     })),
   ]
+  const notices = (schedule.notices ?? [])
+    .filter(({ classId }) => classId === null || names.has(classId))
+    .map(({ classId, from, to }) => ({
+      name: classId === null ? 'Run' : names.get(classId).name,
+      from: toWall(from, timeZone),
+      to: to === null ? null : toWall(to, timeZone),
+    }))
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6)
 
   return (
@@ -136,6 +152,44 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
       <p className="text-muted mt-2">
         {shortDate(start)} to {shortDate(end)}, {hoursText(planned)} of study
       </p>
+      {zone && <p className="text-muted">Times are in {zone}.</p>}
+
+      {calendar?.link && (
+        <p role="status" className="text-muted mt-1">
+          {live.checking && 'Checking your calendar…'}
+          {!live.checking && live.error && `${live.error} Showing your last saved schedule.`}
+          {!live.checking && !live.error && calendar.checkedAt && (
+            <>Calendar checked at {clock(toWall(calendar.checkedAt, timeZone))}.</>
+          )}{' '}
+          {!live.checking && (
+            <button
+              type="button"
+              onClick={live.check}
+              className="text-forest rounded font-medium underline underline-offset-4"
+            >
+              Check now
+            </button>
+          )}
+        </p>
+      )}
+
+      {notices.length > 0 && (
+        <div role="status" className="bg-sage mt-5 rounded-md px-5 py-4">
+          <p className="font-medium">Your calendar changed, so your schedule did too</p>
+          <ul className="mt-2 space-y-1">
+            {notices.map(({ name, from, to }) => (
+              <li key={`${name}-${from}`}>
+                {to === null
+                  ? `${name} on ${dayTime(from)} was removed. There was no other opening this week.`
+                  : `${name} moved from ${dayTime(from)} to ${dayTime(to)}.`}
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={onDismiss} className={`${linkButton} mt-1`}>
+            Got it
+          </button>
+        </div>
+      )}
 
       {changed && (
         <div role="status" className="border-line bg-panel mt-5 rounded-md border px-4 py-3">
@@ -167,6 +221,7 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
       <div className="mt-8">
         <WeekCalendar
           start={start}
+          timeZone={timeZone}
           blocks={blocks}
           dayNote={(date) => (isOff(date) ? 'Off' : `${hoursOn(date)} h`)}
           emptyNote={(date) => (isOff(date) && itemsOn(date).length === 0 ? 'Day off' : '')}
@@ -227,15 +282,14 @@ function Week({ schedule, calendar, onClasses, onSettings, onBuild }) {
 
 const TITLES = { classes: 'My classes', settings: 'Plan around your week', week: 'My study schedule' }
 
-export default function ScheduleScreen({ schedule, onChange }) {
+export default function ScheduleScreen({ schedule, calendar, live, onCalendar, onChange }) {
   const { classes, settings, week } = schedule
-  const [calendar, setCalendar] = useState(() => loadCalendar())
   const [view, setView] = useState(week && classes.length > 0 ? 'week' : 'classes')
   const [editing, setEditing] = useState(null)
   const [draftSettings, setDraftSettings] = useState(settings)
   const [confirming, setConfirming] = useState(false)
-  const [saved, setSaved] = useState(true)
   const heading = useRef(null)
+  const now = wallNow(settings.timeZone)
 
   function build(nextCalendar = calendar, nextSettings = settings) {
     if (!nextCalendar) return openSettings()
@@ -243,12 +297,17 @@ export default function ScheduleScreen({ schedule, onChange }) {
       ...schedule,
       settings: nextSettings,
       changed: false,
-      week: buildWeek({
-        classes,
-        settings: nextSettings,
-        busy: nextCalendar.busy,
-        hours: nextCalendar.hours,
-      }),
+      notices: [],
+      week: weekFromWall(
+        buildWeek({
+          classes,
+          settings: nextSettings,
+          busy: rangesToWall(nextCalendar.busy, nextSettings.timeZone),
+          hours: nextCalendar.hours,
+          now: wallNow(nextSettings.timeZone),
+        }),
+        nextSettings.timeZone,
+      ),
     })
     setView('week')
   }
@@ -259,7 +318,7 @@ export default function ScheduleScreen({ schedule, onChange }) {
   }
 
   // Start a fresh week when the old one has ended.
-  const expired = view === 'week' && week !== null && weekIsOver(week)
+  const expired = view === 'week' && week !== null && weekIsOver(weekToWall(week, settings.timeZone), now)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (expired) build()
@@ -311,6 +370,7 @@ export default function ScheduleScreen({ schedule, onChange }) {
       {!editing && view === 'classes' && (
         <ClassList
           classes={classes}
+          now={now}
           onAdd={() => setEditing({ id: 'new' })}
           onEdit={setEditing}
           onBuild={() => build()}
@@ -321,8 +381,8 @@ export default function ScheduleScreen({ schedule, onChange }) {
       {!editing && view === 'settings' && (
         <>
           <p className="text-muted mt-2 mb-8">
-            Your calendar is read in this browser and never uploaded. Times that match your classes are
-            labeled. Everything else is saved only as “Busy.”
+            Times that match your classes are labeled. Everything else is saved only as “Busy,” with no
+            event names.
           </p>
           <CalendarSetup
             saved={calendar}
@@ -330,13 +390,11 @@ export default function ScheduleScreen({ schedule, onChange }) {
             minutes={draftSettings.sessionMinutes}
             submitLabel="Build my schedule"
             onReady={(next) => {
-              setCalendar(next)
-              setSaved(saveCalendar(next))
+              onCalendar(next)
               build(next, draftSettings)
             }}
             onRemove={() => {
-              removeCalendar()
-              setCalendar(null)
+              onCalendar(null)
               setView('classes')
             }}
             onCancel={() => setView(week ? 'week' : 'classes')}
@@ -348,14 +406,11 @@ export default function ScheduleScreen({ schedule, onChange }) {
 
       {!editing && view === 'week' && week && !expired && (
         <>
-          {!saved && (
-            <p role="alert" className="border-alert bg-panel mt-5 rounded-md border px-4 py-3">
-              This browser isn’t saving your calendar. You’ll need to choose the file again next time.
-            </p>
-          )}
           <Week
             schedule={schedule}
             calendar={calendar}
+            live={live}
+            onDismiss={() => onChange({ ...schedule, notices: [] })}
             onClasses={() => setView('classes')}
             onSettings={openSettings}
             onBuild={() => build()}

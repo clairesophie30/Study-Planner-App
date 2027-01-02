@@ -1,4 +1,5 @@
 import { timelineItems } from './schedule.js'
+import { fromWall, toWall, zoneNote } from './timeZone.js'
 
 const REMINDER_MINUTES = 10
 
@@ -8,8 +9,11 @@ const pad = (number) => String(number).padStart(2, '0')
 // Calendar apps read this UTC format, then show the time in the student's own time zone.
 const toUtc = (date) => date.toISOString().replace(/[-:]|\.\d{3}/g, '')
 
-export function formatWhen(date) {
+// Adds the zone, such as EST, when it isn't the one on this computer.
+export function formatWhen(date, timeZone) {
   return date.toLocaleString(undefined, {
+    timeZone: timeZone ?? undefined,
+    timeZoneName: zoneNote(timeZone, date) ? 'short' : undefined,
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -18,8 +22,9 @@ export function formatWhen(date) {
   })
 }
 
-// Values for the date and time boxes, in the student's time zone.
-export function toInputs(date) {
+// Values for the date and time boxes, in the schedule's time zone.
+export function toInputs(time, timeZone) {
+  const date = toWall(time, timeZone)
   return {
     date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
     time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
@@ -32,19 +37,24 @@ export function nextHour(now = new Date()) {
   return date
 }
 
-export function checkStart({ date, time }, now = new Date()) {
-  const start = new Date(`${date}T${time}`)
-  if (!date || !time || Number.isNaN(start.getTime())) {
+export function checkStart({ date, time }, now = new Date(), timeZone = null) {
+  const typed = new Date(`${date}T${time}`)
+  if (!date || !time || Number.isNaN(typed.getTime())) {
     return { error: 'Choose a date and a start time.' }
   }
+  const start = fromWall(typed, timeZone)
   if (start < now) return { error: 'Choose a time that hasn’t passed yet.' }
   return { start }
 }
 
-export function describeEvent(plan, start) {
+export function describeEvent(plan, start, timeZone) {
   const [session] = plan.sessions
   const clock = (minutes) =>
-    addMinutes(start, minutes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    addMinutes(start, minutes).toLocaleTimeString(undefined, {
+      timeZone: timeZone ?? undefined,
+      hour: 'numeric',
+      minute: '2-digit',
+    })
   const lines = timelineItems(session).map(
     (item) => `${clock(item.start)}  ${item.task?.title ?? 'Break'} (${item.minutes} min)`,
   )
@@ -57,8 +67,8 @@ export function describeEvent(plan, start) {
   }
 }
 
-export function googleCalendarUrl(plan, start) {
-  const { title, notes, end } = describeEvent(plan, start)
+export function googleCalendarUrl(plan, start, timeZone) {
+  const { title, notes, end } = describeEvent(plan, start, timeZone)
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: title,
@@ -90,8 +100,8 @@ function foldLine(line) {
   return [...parts, part].join('\r\n')
 }
 
-export function calendarFile(plan, start, eventId, now = new Date()) {
-  const { title, notes, end } = describeEvent(plan, start)
+export function calendarFile(plan, start, eventId, now = new Date(), timeZone = null) {
+  const { title, notes, end } = describeEvent(plan, start, timeZone)
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',

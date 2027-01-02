@@ -8,17 +8,18 @@ import {
   nextHour,
   toInputs,
 } from '../lib/calendar.js'
+import { zoneNote } from '../lib/timeZone.js'
 import Dialog from './Dialog.jsx'
 import FieldError from './FieldError.jsx'
 
 const inputClass = 'mt-2 w-full rounded-md border bg-panel px-3 py-3'
 const secondary = 'border-forest text-forest hover:bg-sage rounded-md border px-5 py-3 font-medium'
 
-export default function CalendarDialog({ plan, onSchedule, onCancel }) {
+export default function CalendarDialog({ plan, timeZone, onSchedule, onCancel }) {
   const [session] = plan.sessions
   const [when, setWhen] = useState(() => {
     const planned = session.startsAt ? new Date(session.startsAt) : null
-    return toInputs(planned && planned > new Date() ? planned : nextHour())
+    return toInputs(planned && planned > new Date() ? planned : nextHour(), timeZone)
   })
   const [error, setError] = useState('')
 
@@ -29,7 +30,7 @@ export default function CalendarDialog({ plan, onSchedule, onCancel }) {
 
   // Both choices check the time, hand the event over, and save the time on the plan.
   function schedule(send) {
-    const result = checkStart(when)
+    const result = checkStart(when, new Date(), timeZone)
     if (result.error) {
       setError(result.error)
       document.getElementById('start-date')?.focus()
@@ -48,7 +49,9 @@ export default function CalendarDialog({ plan, onSchedule, onCancel }) {
 
   return (
     <Dialog title="When will you study?" onCancel={onCancel}>
-      <p className="text-muted mt-2">This adds one {session.minutes}-minute event with your task list.</p>
+      <p className="text-muted mt-2">This adds one {session.minutes}-minute event with your task list.
+        {zoneNote(timeZone) && ` Times are in ${zoneNote(timeZone)}.`}
+      </p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="start-date" className="font-medium">
@@ -58,7 +61,7 @@ export default function CalendarDialog({ plan, onSchedule, onCancel }) {
             {...inputProps}
             id="start-date"
             type="date"
-            min={toInputs(new Date()).date}
+            min={toInputs(new Date(), timeZone).date}
             value={when.date}
             onChange={(event) => update('date', event.target.value)}
           />
@@ -84,7 +87,7 @@ export default function CalendarDialog({ plan, onSchedule, onCancel }) {
         <button
           type="button"
           onClick={() =>
-            schedule((start) => window.open(googleCalendarUrl(plan, start), '_blank', 'noopener'))
+            schedule((start) => window.open(googleCalendarUrl(plan, start, timeZone), '_blank', 'noopener'))
           }
           className="bg-forest hover:bg-forest-dark rounded-md px-5 py-3 font-medium text-white"
         >
@@ -94,7 +97,7 @@ export default function CalendarDialog({ plan, onSchedule, onCancel }) {
           type="button"
           onClick={() =>
             schedule((start, eventId) =>
-              downloadFile(calendarFileName(plan.subject), calendarFile(plan, start, eventId)),
+              downloadFile(calendarFileName(plan.subject), calendarFile(plan, start, eventId, new Date(), timeZone)),
             )
           }
           className={secondary}

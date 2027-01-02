@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import CalendarSetup from '../components/CalendarSetup.jsx'
 import WeekCalendar from '../components/WeekCalendar.jsx'
 import { describeEvent } from '../lib/calendar.js'
-import { loadCalendar, removeCalendar, saveCalendar } from '../lib/calendarStorage.js'
 import { findOpenTimes, hasPassed, rankTimes } from '../lib/freeTime.js'
+import { fromWall, rangesToWall, wallNow, zoneNote } from '../lib/timeZone.js'
 
 const FIRST = 3
 const MORE = 5
@@ -14,26 +14,30 @@ const dayName = (ms) =>
 const clock = (ms) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
-function Results({ calendar, minutes, onChoose, onSetup }) {
-  const [now, setNow] = useState(() => new Date())
+// Times here are in wall time for the schedule's time zone, until one is chosen.
+function Results({ calendar, minutes, timeZone, onChoose, onSetup }) {
+  const [now, setNow] = useState(() => wallNow(timeZone))
+  const busy = rangesToWall(calendar.busy, timeZone)
   const [count, setCount] = useState(FIRST)
   const times = rankTimes(
-    findOpenTimes({ busy: calendar.busy, minutes, hours: calendar.hours, now }),
+    findOpenTimes({ busy, minutes, hours: calendar.hours, now }),
   )
   const shown = times.slice(0, count)
 
   function choose(start) {
     // If this page sat open too long, refresh the list instead of choosing a past time.
-    if (hasPassed(start)) setNow(new Date())
-    else onChoose(new Date(start))
+    const real = fromWall(start, timeZone)
+    if (hasPassed(real)) setNow(wallNow(timeZone))
+    else onChoose(real)
   }
 
   return (
     <>
       <WeekCalendar
         start={now}
+        timeZone={timeZone}
         blocks={[
-          ...calendar.busy.map(([start, end]) => ({
+          ...busy.map(([start, end]) => ({
             id: `busy-${start}`,
             label: 'Busy',
             color: '#c9c5b6',
@@ -98,11 +102,18 @@ function Results({ calendar, minutes, onChoose, onSetup }) {
   )
 }
 
-export default function FindTimeScreen({ plan, classes, onChoose, onBack }) {
-  const [calendar, setCalendar] = useState(() => loadCalendar())
+export default function FindTimeScreen({
+  plan,
+  classes,
+  timeZone,
+  calendar,
+  onCalendar,
+  onChoose,
+  onBack,
+}) {
   const [setup, setSetup] = useState(!calendar)
-  const [saved, setSaved] = useState(true)
   const heading = useRef(null)
+  const zone = zoneNote(timeZone)
 
   // The plan can run longer than its session, so look for room for all of it.
   const start = new Date(0)
@@ -117,27 +128,20 @@ export default function FindTimeScreen({ plan, classes, onChoose, onBack }) {
       </h1>
       <p className="text-muted mt-2 mb-8">
         {setup
-          ? 'Your calendar is read in this browser and never uploaded. Only your busy times are saved, not event names.'
-          : `${minutes} minutes, in the next 7 days`}
+          ? 'Add your calendar, and the app finds openings around it. Only your busy times are saved, not event names.'
+          : `${minutes} minutes, in the next 7 days. ${zone && `Times are in ${zone}.`}`}
       </p>
-      {!saved && !setup && (
-        <p role="alert" className="border-alert bg-panel mb-6 rounded-md border px-4 py-3">
-          This browser isn’t saving your calendar. You’ll need to choose the file again next time.
-        </p>
-      )}
       {setup ? (
         <CalendarSetup
           saved={calendar}
           classes={classes}
           minutes={minutes}
           onReady={(next) => {
-            setCalendar(next)
-            setSaved(saveCalendar(next))
+            onCalendar(next)
             setSetup(false)
           }}
           onRemove={() => {
-            removeCalendar()
-            setCalendar(null)
+            onCalendar(null)
             onBack()
           }}
           onCancel={() => (calendar ? setSetup(false) : onBack())}
@@ -147,6 +151,7 @@ export default function FindTimeScreen({ plan, classes, onChoose, onBack }) {
           <Results
             calendar={calendar}
             minutes={minutes}
+            timeZone={timeZone}
             onChoose={onChoose}
             onSetup={() => setSetup(true)}
           />
