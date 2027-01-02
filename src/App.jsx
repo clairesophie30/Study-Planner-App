@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
 import Header from './components/Header.jsx'
 import { loadCalendar, removeCalendar, saveCalendar } from './lib/calendarStorage.js'
 import { scheduleSession } from './lib/plan.js'
 import { loadSchedule, saveSchedule } from './lib/scheduleStorage.js'
+import { replaceSession } from './lib/sessions.js'
 import { loadPlan, savePlan } from './lib/storage.js'
 import FindTimeScreen from './screens/FindTimeScreen.jsx'
 import { rangesToWall, wallNow, weekFromWall, weekToWall, fromWall } from './lib/timeZone.js'
@@ -13,6 +14,7 @@ import HomeScreen from './screens/HomeScreen.jsx'
 import NewPlanScreen from './screens/NewPlanScreen.jsx'
 import PlanScreen from './screens/PlanScreen.jsx'
 import ScheduleScreen from './screens/ScheduleScreen.jsx'
+import SessionScreen from './screens/SessionScreen.jsx'
 
 const EMPTY_FORM = { subject: '', minutes: '60', goal: '' }
 
@@ -22,6 +24,7 @@ const WIDTHS = {
   plan: 'max-w-5xl',
   'find-time': 'max-w-5xl',
   schedule: 'max-w-5xl',
+  session: 'max-w-5xl',
 }
 
 export default function App() {
@@ -29,6 +32,9 @@ export default function App() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [plan, setPlan] = useState(loadPlan)
   const [schedule, setSchedule] = useState(loadSchedule)
+  // The newest schedule, for work that finishes later, such as an AI plan.
+  const latestSchedule = useRef(schedule)
+  const [openId, setOpenId] = useState(null)
   const [calendar, setCalendar] = useState(() => loadCalendar())
   const [saved, setSaved] = useState(true)
   const [askReplace, setAskReplace] = useState(false)
@@ -44,6 +50,7 @@ export default function App() {
   }
 
   function changeSchedule(next) {
+    latestSchedule.current = next
     setSchedule(next)
     setSaved(saveSchedule(next))
   }
@@ -85,6 +92,9 @@ export default function App() {
     setForm(EMPTY_FORM)
     go('new-plan')
   }
+
+  const openSession = schedule.week?.sessions.find(({ id }) => id === openId)
+  const openCourse = schedule.classes.find(({ id }) => id === openSession?.classId)
 
   const createPlan = () => (plan ? setAskReplace(true) : go('new-plan'))
 
@@ -141,6 +151,22 @@ export default function App() {
             live={live}
             onCalendar={changeCalendar}
             onChange={changeSchedule}
+            onOpen={(id) => {
+              setOpenId(id)
+              go('session')
+            }}
+          />
+        )}
+        {screen === 'session' && openCourse && (
+          <SessionScreen
+            key={openId}
+            session={openSession}
+            course={openCourse}
+            timeZone={schedule.settings.timeZone}
+            onBack={() => go('schedule')}
+            onChange={(change) =>
+              changeSchedule(replaceSession(latestSchedule.current, openId, change))
+            }
           />
         )}
         {screen === 'find-time' && (

@@ -71,7 +71,8 @@ function CompleteMessage({ tasks }) {
   )
 }
 
-export default function PlanScreen({ plan, timeZone, onChange, onNewPlan, onFindTime, onDelete }) {
+// scheduled is the session's time when this plan belongs to the study schedule.
+export default function PlanScreen({ plan, scheduled, timeZone, onChange, onNewPlan, onFindTime, onDelete }) {
   const [selectedId, setSelectedId] = useState(() => (nextTask(plan) ?? tasksOf(plan)[0]).id)
   const [draft, setDraft] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -176,9 +177,10 @@ export default function PlanScreen({ plan, timeZone, onChange, onNewPlan, onFind
       <p className="text-muted mt-1">
         {doneCount(plan)} of {tasks.length} done, {session.minutes} min
       </p>
+      {scheduled && <p className="mt-1">{scheduled}</p>}
       {start && !complete && <p className="mt-1">Planned for {formatWhen(start, timeZone)}</p>}
       {!complete && <TimeNote session={session} />}
-      {!complete && (
+      {!complete && !scheduled && (
         <button
           type="button"
           onClick={onFindTime}
@@ -223,7 +225,7 @@ export default function PlanScreen({ plan, timeZone, onChange, onNewPlan, onFind
       </div>
 
       <div className="border-stone mt-10 flex flex-wrap items-center gap-x-8 gap-y-2 border-t pt-5">
-        {!complete && (
+        {!complete && !scheduled && (
           <button
             type="button"
             onClick={() => setDialog('calendar')}
@@ -232,15 +234,17 @@ export default function PlanScreen({ plan, timeZone, onChange, onNewPlan, onFind
             Add to calendar
           </button>
         )}
-        <button type="button" onClick={onNewPlan} className={linkButton}>
-          New plan
-        </button>
+        {!scheduled && (
+          <button type="button" onClick={onNewPlan} className={linkButton}>
+            New plan
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setDialog('delete-plan')}
           className="text-alert rounded-md py-2 font-medium underline underline-offset-4"
         >
-          Delete this plan
+          {scheduled ? 'Start this session over' : 'Delete this plan'}
         </button>
       </div>
 
@@ -267,7 +271,7 @@ export default function PlanScreen({ plan, timeZone, onChange, onNewPlan, onFind
       )}
       {dialog === 'delete-plan' && (
         <ConfirmDialog
-          title="Delete this plan?"
+          title={scheduled ? 'Start this session over?' : 'Delete this plan?'}
           confirmLabel="Delete plan"
           onConfirm={onDelete}
           onCancel={() => setDialog(null)}

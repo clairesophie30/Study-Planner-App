@@ -35,7 +35,8 @@ function PlanCard({ plan, timeZone, onContinue }) {
 function nextSession({ classes, settings, week, notices = [] }) {
   if (notices.length > 0) return 'Your calendar changed. See what moved'
   const now = Date.now()
-  for (const { classId, start, end } of week?.sessions ?? []) {
+  for (const { classId, start, end, done } of week?.sessions ?? []) {
+    if (done) continue
     const course = classes.find((item) => item.id === classId)
     if (course && end > now) return `Next: ${course.name}, ${formatWhen(new Date(start), settings.timeZone)}`
   }

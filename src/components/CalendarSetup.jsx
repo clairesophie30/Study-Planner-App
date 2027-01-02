@@ -11,6 +11,7 @@ export default function CalendarSetup({
   classes,
   minutes,
   submitLabel = 'Find open times',
+  onRead,
   onReady,
   onRemove,
   onCancel,
@@ -24,6 +25,11 @@ export default function CalendarSetup({
   const [changingLink, setChangingLink] = useState(!saved?.link)
   const [errors, setErrors] = useState({})
 
+  function accept(next) {
+    setCalendar(next)
+    onRead?.(next)
+  }
+
   async function handleFile(event) {
     const [file] = event.target.files
     // Clear the box so choosing the same file again still works.
@@ -32,7 +38,7 @@ export default function CalendarSetup({
     setErrors({})
     setReading(true)
     try {
-      setCalendar({ ...(await readCalendar(file, new Date(), classes)), link: null, checkedAt: null })
+      accept({ ...(await readCalendar(file, new Date(), classes)), link: null, checkedAt: null })
       setFileName(file.name)
       setChangingLink(true)
     } catch (error) {
@@ -51,7 +57,7 @@ export default function CalendarSetup({
     setErrors({})
     setReading(true)
     try {
-      setCalendar({ ...(await readCalendarLink(url, { classes })), link: url, checkedAt: Date.now() })
+      accept({ ...(await readCalendarLink(url, { classes })), link: url, checkedAt: Date.now() })
       setLink('')
       setFileName('')
       setChangingLink(false)

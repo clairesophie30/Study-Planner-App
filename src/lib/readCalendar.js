@@ -1,4 +1,5 @@
 import { matchClass } from './calendarBlocks.js'
+import { isZone } from './timeZone.js'
 
 // Turns a calendar file into busy times. Event names never leave this file. An event that matches
 // one of the student's classes is marked with that class's ID.
@@ -131,6 +132,12 @@ async function readTexts(file) {
   return Object.values(files).map((data) => new TextDecoder().decode(data))
 }
 
+// Google and Apple note which time zone a calendar is set to.
+function findZone(text) {
+  const zone = text.match(/^X-WR-TIMEZONE:(.+)$/m)?.[1].trim()
+  return zone && isZone(zone) ? zone : null
+}
+
 function readTextsInto(ICAL, texts, now, classes) {
   const from = now.getTime()
   const until = from + WEEKS_AHEAD * 7 * 86_400_000
@@ -141,6 +148,7 @@ function readTextsInto(ICAL, texts, now, classes) {
       .filter(({ classId }) => classId)
       .map(({ start, end, classId }) => [start, end, classId]),
     until,
+    calendarZone: findZone(texts[0]),
   }
 }
 

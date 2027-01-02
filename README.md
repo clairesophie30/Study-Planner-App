@@ -4,7 +4,7 @@ A web app that turns a subject, a goal, and the time you have into a study plan 
 
 **Try it:** https://study-planner-dfa3b.web.app
 
-**Status:** Version 1 is complete, and the app can now build a weekly study schedule around your classes. Starting sessions from the schedule comes next.
+**Status:** Version 1 is complete, and the app can now build a weekly study schedule around your classes and open each session to study. Syllabi and textbooks come next.
 
 ![Home screen](docs/home.png)
 ![New plan form](docs/new-plan.png)
@@ -75,6 +75,13 @@ Browsers can’t read these links directly, so a Cloud Function fetches them. It
 4. If the hours don’t fit, every class is cut by about the same share. The day off stays free.
 5. The calendar shows the whole week on a computer and one day at a time on a phone. Events that match a class name are labeled, and everything else just says “Busy.”
 
+## Studying from the schedule
+
+- Click a session to open it, then type what you want to get done.
+- Choose an AI plan with timed tasks, or study your own way and write what you learned at the end. Either one marks the session done.
+- Each session keeps its own plan. If a calendar change moves the session, the plan moves too.
+- Updating the schedule keeps every session you’ve started from today on. Earlier work is saved for the future “Past sessions” screen.
+
 ## Keeping the API key safe
 
 The OpenAI key is stored in Google Secret Manager, and only the Cloud Function reads it. It is never in the React code or this repository. `.gitignore` also excludes common key files.
@@ -95,7 +102,9 @@ Live AI is limited to 5 requests per visitor and 50 in total each day. Visitors 
 
 - [x] Read a class calendar file and suggest open times
 - [x] Build a weekly study schedule across several classes
-- [ ] Start, move, or skip sessions, and add the week to a calendar
+- [x] Open a session and study from it
+- [ ] Use syllabi and textbooks to make better plans
+- [ ] Move or skip sessions, and add the week to a calendar
 
 ### Later versions
 

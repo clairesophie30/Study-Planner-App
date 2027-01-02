@@ -1,3 +1,4 @@
+import { isZone } from './timeZone.js'
 import { DAYS_AHEAD, checkHours } from './freeTime.js'
 
 const KEY = 'study-planner:busy-times'
@@ -20,6 +21,7 @@ function isCalendar(saved) {
     Array.isArray(saved.busy) &&
     saved.busy.every((time) => Array.isArray(time) && time.length === 2 && time.every(Number.isFinite)) &&
     hasValidClassTimes(saved) &&
+    (saved.calendarZone == null || isZone(saved.calendarZone)) &&
     (saved.link == null || typeof saved.link === 'string') &&
     typeof saved.hours?.earliest === 'string' &&
     typeof saved.hours.latest === 'string' &&
@@ -41,9 +43,9 @@ export function loadCalendar(now = Date.now()) {
 
 // Saves times, study hours, which times match a class, and the private link if there is one.
 // Event names and places are never stored.
-export function saveCalendar({ busy, classTimes = [], until, hours, link = null, checkedAt = null }) {
+export function saveCalendar({ busy, classTimes = [], until, hours, link = null, checkedAt = null, calendarZone = null }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: 1, busy, classTimes, until, hours, link, checkedAt }))
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, busy, classTimes, until, hours, link, checkedAt, calendarZone }))
     return true
   } catch {
     return false
