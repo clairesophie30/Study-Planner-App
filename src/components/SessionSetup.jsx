@@ -4,7 +4,13 @@ import { LIVE_AI, createAiPlan, createSamplePlan } from '../lib/generatePlan.js'
 import FieldError from './FieldError.jsx'
 
 // Asks what the student wants to get done, then how they want to study.
-export default function SessionSetup({ subject, minutes, goal, onGoal, onPlan, onOwnWay, live = LIVE_AI }) {
+export default function SessionSetup({
+  subject,
+  minutes,
+  goal,
+  ideas = [],
+  onGoal,
+  onPlan, onOwnWay, live = LIVE_AI }) {
   const [error, setError] = useState('')
   const [requestError, setRequestError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -61,6 +67,29 @@ export default function SessionSetup({ subject, minutes, goal, onGoal, onPlan, o
       <div role="alert">
         <FieldError id="session-goal-error" message={error} />
       </div>
+
+      {ideas.length > 0 && (
+        <div className="mt-4">
+          <h2 className="font-medium">Ideas from your syllabus</h2>
+          <ul className="mt-2 space-y-2">
+            {ideas.map((idea) => (
+              <li key={idea}>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setError('')
+                    onGoal(idea.slice(0, MAX_GOAL))
+                  }}
+                  className="bg-sage text-forest hover:bg-stone w-full rounded-md px-4 py-2.5 text-left break-words"
+                >
+                  {idea}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {requestError && (
         <div role="alert" className="border-alert bg-panel mt-4 rounded-md border p-4">

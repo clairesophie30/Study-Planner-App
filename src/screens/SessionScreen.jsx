@@ -3,6 +3,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import OwnWay from '../components/OwnWay.jsx'
 import SessionSetup from '../components/SessionSetup.jsx'
 import { CLEARED } from '../lib/sessions.js'
+import { sessionIdeas } from '../lib/syllabus.js'
 import { toWall, zoneNote } from '../lib/timeZone.js'
 import PlanScreen from './PlanScreen.jsx'
 
@@ -70,6 +71,7 @@ export default function SessionScreen({ session, course, timeZone, onChange, onB
               subject={course.name}
               minutes={minutes}
               goal={goal}
+              ideas={sessionIdeas(course, toWall(session.start, timeZone))}
               onGoal={setGoal}
               onPlan={(plan) => onChange({ goal: plan.goal, plan, className: course.name })}
               onOwnWay={(text) => onChange({ goal: text, own: true, className: course.name })}

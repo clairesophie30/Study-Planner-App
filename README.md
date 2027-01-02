@@ -4,13 +4,14 @@ A web app that turns a subject, a goal, and the time you have into a study plan 
 
 **Try it:** https://study-planner-dfa3b.web.app
 
-**Status:** Version 1 is complete, and the app can now build a weekly study schedule around your classes and open each session to study. Syllabi and textbooks come next.
+**Status:** Version 1 is complete, and the app can now build a weekly study schedule around your classes and open each session to study. It also reads syllabi for exams, due dates, and topics.
 
 ![Home screen](docs/home.png)
 ![New plan form](docs/new-plan.png)
 ![Study plan](docs/plan.png)
 ![Open study times around classes](docs/find-time.png)
 ![Weekly study schedule](docs/schedule.png)
+![Checking dates from a syllabus](docs/syllabus.png)
 
 ## Tech
 
@@ -76,6 +77,14 @@ Browsers can’t read these links directly, so a Cloud Function fetches them. It
 4. If the hours don’t fit, every class is cut by about the same share. The day off stays free.
 5. The calendar shows the whole week on a computer and one day at a time on a phone. Events that match a class name are labeled, and everything else just says “Busy.”
 
+## Reading a syllabus
+
+- Open a class and add its syllabus as a PDF or pasted text. AI lists the exams, assignments, and weekly topics, and nothing is saved until the student checks it.
+- The PDF is read in the browser. Its text goes to OpenAI through a Cloud Function, with email addresses and phone numbers removed, and isn’t saved or logged.
+- When something is due in the next 7 days, the schedule tries to place a session for that class before the due date. It doesn’t add hours or go over daily limits.
+- Each session suggests goals from the syllabus. This doesn’t use AI.
+- Scanned PDFs have no text to read, so those need to be pasted.
+
 ## Studying from the schedule
 
 - Click a session to open it, then type what you want to get done.
@@ -104,15 +113,15 @@ Live AI is limited to 10 requests per visitor and 50 in total each day. Visitors
 - [x] Read a class calendar file and suggest open times
 - [x] Build a weekly study schedule across several classes
 - [x] Open a session and study from it
-- [ ] Use syllabi and textbooks to make better plans
-- [ ] Move or skip sessions, and add the week to a calendar
+- [x] Read syllabi for exams, due dates, and session ideas
+- [ ] Move or skip missed sessions
 
-### Later versions
+### Later
 
-- **Version 2:** timer, current task view, and "I need more time"
-- **Version 3:** accounts, saved sessions, and streaks
-- **After Version 3:** full calendar sync
-- **Version 4:** AI tutor that asks guiding questions
-- **Version 5:** plans based on uploaded PDFs
-- **Version 6:** reminders and healthy study limits
-- **Version 7:** website and app blocking
+- Accounts, so plans sync between devices
+- Past sessions and weekly progress
+- Textbooks and pasted chapters
+- AI tutor that asks guiding questions
+- Reminders and healthy study limits
+- Study sessions in Google Calendar
+- Website blocking, as a separate browser extension

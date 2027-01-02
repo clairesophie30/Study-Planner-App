@@ -1,3 +1,6 @@
+import { daysUntil } from './dates.js'
+import { nextExam } from './syllabus.js'
+
 // A class, its suggested weekly hours, and the checks for the class form.
 export const MAX_CLASSES = 8
 export const DIFFICULTIES = ['easy', 'medium', 'hard']
@@ -10,14 +13,10 @@ const CONFIDENCE_CHANGE = { low: 0.25, medium: 0, high: -0.25 }
 const EXAM_CHANGE = 0.25
 const EXAM_SOON_DAYS = 14
 
-// Days until the exam, or null if there's no exam date. Negative means it has passed.
-export function daysToExam({ examDate }, now = new Date()) {
-  if (!examDate) return null
-  const [year, month, day] = examDate.split('-').map(Number)
-  // Noon avoids being an hour off when the clocks change.
-  const exam = new Date(year, month - 1, day, 12)
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12)
-  return Math.round((exam - today) / 86_400_000)
+// Days until the next exam, or null if there's no exam date. Negative means it has passed.
+export function daysToExam(course, now = new Date()) {
+  const exam = nextExam(course, now)
+  return exam && daysUntil(exam.date, now)
 }
 
 export function suggestedHours(course, now = new Date()) {

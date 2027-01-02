@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import CalendarSetup from '../components/CalendarSetup.jsx'
 import ClassForm from '../components/ClassForm.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import SyllabusImport from '../components/SyllabusImport.jsx'
 import ScheduleSettings from '../components/ScheduleSettings.jsx'
 import WeekCalendar from '../components/WeekCalendar.jsx'
 import { subtractTimes, weekDays } from '../lib/calendarBlocks.js'
 import { COLORS, MAX_CLASSES, daysToExam, weeklyHours } from '../lib/classes.js'
 import { rangesToWall, toWall, wallNow, weekFromWall, weekToWall, zoneNote } from '../lib/timeZone.js'
+import { fromDateText } from '../lib/dates.js'
+import { nextExam } from '../lib/syllabus.js'
 import { sessionStatus, splitStarted } from '../lib/sessions.js'
 import { buildWeek, hoursPlanned, weekIsOver } from '../lib/weekPlan.js'
 
@@ -25,11 +28,12 @@ const hoursText = (hours) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`
 
 function describeClass(course, now) {
   const days = daysToExam(course, now)
+  const exam = nextExam(course, now)
   const parts = [`${course.credits} ${course.credits === 1 ? 'credit' : 'credits'}`, course.difficulty]
   const text = parts.join(', ')
   if (days === null) return `${text}. No exam date`
   if (days < 0) return `${text}. Exam passed. Add the next date`
-  return `${text}. Exam ${shortDate(new Date(`${course.examDate}T12:00`))}`
+  return `${text}. ${exam.title} ${shortDate(fromDateText(exam.date))}`
 }
 
 function ClassList({ classes, now, onAdd, onEdit, onBuild, onSettings }) {
@@ -312,6 +316,7 @@ export default function ScheduleScreen({ schedule, calendar, live, onCalendar, o
   const [editing, setEditing] = useState(null)
   const [draftSettings, setDraftSettings] = useState(settings)
   const [calendarZone, setCalendarZone] = useState(calendar?.calendarZone ?? null)
+  const [readingSyllabus, setReadingSyllabus] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const heading = useRef(null)
   const now = wallNow(settings.timeZone)
@@ -369,7 +374,7 @@ export default function ScheduleScreen({ schedule, calendar, live, onCalendar, o
   useEffect(() => {
     heading.current?.focus()
     window.scrollTo(0, 0)
-  }, [view, editingId])
+  }, [view, editingId, readingSyllabus])
 
   const changeClasses = (next) => {
     onChange({ ...schedule, classes: next, changed: week !== null })
@@ -378,13 +383,15 @@ export default function ScheduleScreen({ schedule, calendar, live, onCalendar, o
 
   function saveClass(value) {
     if (editing.id !== 'new') {
-      return changeClasses(classes.map((c) => (c.id === editing.id ? { ...value, id: c.id } : c)))
+      return changeClasses(classes.map((c) => (c.id === editing.id ? { ...c, ...value } : c)))
     }
     changeClasses([...classes, { ...value, id: crypto.randomUUID() }])
   }
 
   const course = classes.find((item) => item.id === editingId)
-  const title = editing ? (course ? 'Edit class' : 'Add a class') : TITLES[view]
+  let title = TITLES[view]
+  if (editing) title = course ? 'Edit class' : 'Add a class'
+  if (readingSyllabus && course) title = `${course.name} syllabus`
 
   // The week needs the full width. Forms and lists are easier to read when narrower.
   const showingWeek = view === 'week' && !editing
@@ -394,13 +401,30 @@ export default function ScheduleScreen({ schedule, calendar, live, onCalendar, o
         {title}
       </h1>
 
+      {editing && readingSyllabus && course && (
+        <SyllabusImport
+          course={course}
+          onSave={(syllabus) => {
+            onChange({
+              ...schedule,
+              classes: classes.map((item) => (item.id === course.id ? { ...item, syllabus } : item)),
+              changed: week !== null,
+            })
+            setReadingSyllabus(false)
+          }}
+          onCancel={() => setReadingSyllabus(false)}
+        />
+      )}
+
+      {/* Hidden instead of removed, so unsaved changes to the class are kept. */}
       {editing && (
-        <div className="mt-8">
+        <div className={readingSyllabus ? 'hidden' : 'mt-8'}>
           <ClassForm
             key={editing.id}
             course={course}
             onSave={saveClass}
             onCancel={() => setEditing(null)}
+            onSyllabus={() => setReadingSyllabus(true)}
             onDelete={course ? () => setConfirming(true) : null}
           />
         </div>

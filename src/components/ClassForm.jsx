@@ -5,13 +5,26 @@ import FieldError from './FieldError.jsx'
 
 const BLANK = { name: '', credits: '4', examDate: '', difficulty: 'medium', confidence: 'medium', hours: '' }
 
-export default function ClassForm({ course, onSave, onCancel, onDelete }) {
+function describeSyllabus({ syllabus = [] }) {
+  if (!syllabus?.length) return 'Add it to fill in your exams, due dates, and weekly topics.'
+  const count = (type, one, many) => {
+    const total = syllabus.filter((item) => item.type === type).length
+    return `${total} ${total === 1 ? one : many}`
+  }
+  return [
+    count('exam', 'exam', 'exams'),
+    count('assignment', 'assignment', 'assignments'),
+    count('topic', 'weekly topic', 'weekly topics'),
+  ].join(', ')
+}
+
+export default function ClassForm({ course, onSave, onCancel, onDelete, onSyllabus }) {
   const [draft, setDraft] = useState(() =>
     course ? { ...course, examDate: course.examDate ?? '', hours: course.hours ?? '' } : BLANK,
   )
   const [errors, setErrors] = useState({})
   const checked = checkClass({ ...draft, hours: '' })
-  const suggestion = checked.errors.credits ? null : suggestedHours(checked.value)
+  const suggestion = checked.errors.credits ? null : suggestedHours({ ...checked.value, syllabus: course?.syllabus })
 
   function update(field, value) {
     setDraft({ ...draft, [field]: value })
@@ -59,6 +72,23 @@ export default function ClassForm({ course, onSave, onCancel, onDelete }) {
           <input {...fieldProps('examDate')} type="date" />
         </div>
       </div>
+      <section className="bg-panel rounded-lg p-5">
+        <h2 className="font-heading text-xl">Syllabus</h2>
+        {course ? (
+          <>
+            <p className="mt-1">{describeSyllabus(course)}</p>
+            <button
+              type="button"
+              onClick={onSyllabus}
+              className="border-forest text-forest hover:bg-sage mt-3 rounded-md border px-4 py-2 font-medium"
+            >
+              {course.syllabus?.length ? 'Check or change dates' : 'Add syllabus'}
+            </button>
+          </>
+        ) : (
+          <p className="text-muted mt-1">Save this class, then open it again to add its syllabus.</p>
+        )}
+      </section>
       <ChoiceRow
         legend="Difficulty"
         name="difficulty"
